@@ -1,8 +1,9 @@
 {
   "format": 2,
   "lines": [
-    "FMI WFS services - Finnish Meteorological Institute",
-    "Search for local weather. Search opens the Local weather page.",
+    "FMI WFS services - Ilmatieteen laitos",
+    "Siirry sivun pääsisältöön",
+    "Hae hakusanalla paikallissäätä. Haku avaa paikallissääsivun.",
     "» WFS examples and guidelines",
     "International co-operation",
     "FMI Open data WFS services",
@@ -19,7 +20,7 @@
     "Download Service has limit of 20000 requests per day",
     "View Service has limit of 10000 requests per day",
     "Download and View Services have combined limit of 600 requests per 5 minutes",
-    "Erik Palménin aukio 1, FI-00560 Helsinki",
-    "©Finnish Meteorological Institute"
+    "Erik Palménin aukio 1, 00560 Helsinki",
+    "Lataa Ilmatieteen laitoksen Sää-sovellus"
   ]
 }

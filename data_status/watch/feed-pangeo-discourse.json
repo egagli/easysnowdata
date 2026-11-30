@@ -1,7 +1,11 @@
 {
   "lines": [
     "Welcome to Pangeo Discourse",
-    "ML Engineer (mid-level), satellite lidar object detection, remote (U.S.), federal R&D program starting 2027",
+    "Structuring Reproducible Notebooks for Large Gridded Environmental Datasets",
+    "PyTurbo_SF: a Python package for structure function analysis in 1D, 2D and 3D (published in JOSS)",
+    "Introducing tilearray: lazy, Dask-backed xarray arrays from WMS, WMTS, WCS and XYZ services",
+    "From ARCO to AI-ready, comms-friendly datasets",
+    "STAC and Earth Systems datasets",
     "HTTP API for Statistics from Zarr stores?",
     "Unpaid portfolio collaboration: AI engineering & AI safety evaluation on public water-utility data (Meridian AI, remote)",
     "ESIP Cloud Computing Cluster November 10th: Live-updating virtual datasets at dynamical.org",
@@ -25,10 +29,6 @@
     "Pangeo Showcase: “Building Analysis-Ready Antarctic Data Cubes with Pangeo” (November 11, 12 PM EST / 17:00 UTC)",
     "Introducing GeoD Global: a Windows workbench for discovering and downloading geospatial data",
     "Staff Scientist position at [C]Worthy working on ocean modeling tools",
-    "Scientific Developer for UFS In-Core Data Assimilation",
-    "Pangeo Showcase: \"Firecube: A plugin-based batch ingestion engine for creating operational analysis-ready data cubes\" (October 14, 12 PM EDT / 16:00 UTC)",
-    "Free Weather Data Scorecard: matched-window comparisons for historical dataset selection",
-    "🎉 [Release] Stac-stack : A read-to-use docker stack to easily publish your dataset with STAC",
-    "Data Scientist position in global cryosphere and water modelling – MountAInWater project (ISTA, Austria)"
+    "Scientific Developer for UFS In-Core Data Assimilation"
   ]
 }
