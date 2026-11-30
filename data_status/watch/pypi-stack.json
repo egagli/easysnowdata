@@ -1,14 +1,14 @@
 {
   "asf-search": {
-    "latest_version": "14.1.0",
+    "latest_version": "14.1.1",
     "url": "https://github.com/asfadmin/Discovery-asf_search/blob/master/CHANGELOG.md"
   },
   "dask": {
-    "latest_version": "2026.8.0",
+    "latest_version": "2026.11.0",
     "url": "https://pypi.org/project/dask/"
   },
   "earthaccess": {
-    "latest_version": "0.19.0",
+    "latest_version": "1.0.0",
     "url": "https://github.com/nsidc/earthaccess/releases"
   },
   "earthengine-api": {
@@ -20,7 +20,7 @@
     "url": "https://pypi.org/project/geopandas/"
   },
   "icechunk": {
-    "latest_version": "2.3.1",
+    "latest_version": "2.4.0",
     "url": "https://github.com/earth-mover/icechunk/releases"
   },
   "odc-geo": {
@@ -52,7 +52,7 @@
     "url": "https://rasterio.readthedocs.io/en/stable/"
   },
   "rioxarray": {
-    "latest_version": "0.24.0",
+    "latest_version": "0.25.1",
     "url": "https://pypi.org/project/rioxarray/"
   },
   "sphinx-gallery": {
