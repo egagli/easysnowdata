@@ -3,7 +3,7 @@
     "cloud_hosted": true,
     "has_granules": true,
     "provider": "LPCLOUD",
-    "revision_date": "2026-09-02",
+    "revision_date": "2026-12-02",
     "temporal_end": "ongoing",
     "temporal_start": "2015-11-28",
     "url": "https://cmr.earthdata.nasa.gov/search/concepts/C2021957295-LPCLOUD.html",
