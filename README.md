@@ -45,14 +45,14 @@ and both Earth Engine catalogs, under "Worth adding" when they are about the
 cryosphere.
 
 <!-- DATA_STATUS_START -->
-_Last updated: 2026-11-30 08:12 UTC_  
+_Last updated: 2026-12-07 08:12 UTC_  
 _⚠️ = skipped (credentials not available in this run). Latency and virtualization probes are on the [status page](https://egagli.github.io/easysnowdata/status.html)._
 
 ### Stations (`esd.stations`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
-| AWDB stations (NRCS REST API) | ✅ | ✅ | ✅ | ✅ |
+| AWDB stations (NRCS REST API) | <abbr title="ReadTimeout: HTTPSConnectionPool(host=&#x27;wcc.sc.egov.usda.gov&#x27;, port=443): Read ti">❌</abbr> | ✅ | ✅ | ✅ |
 | CDEC stations (JSON data servlet) | ✅ | ✅ | ✅ | ✅ |
 | BC snow stations (DataBC WFS) | ✅ | ✅ | ✅ | ✅ |
 | NVE stations (HydAPI) | ✅ | ✅ | ✅ | ✅ |
@@ -64,13 +64,13 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 | CEAZA-Met web service | ✅ | ✅ | ✅ | ✅ |
 | FMI open-data WFS | ✅ | ✅ | ✅ | ✅ |
 | Snow station Zarr archive (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
-| Snow station inventory (global_snow_networks) | ✅ | ✅ | ✅ | <abbr title="RuntimeError: Unreachable: HTTP 504">❌</abbr> |
+| Snow station inventory (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
 | Snow station archive tarball (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
 | Snow station CSV (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
 
 ### Snow (`esd.snow`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | MODIS snow cover MOD10A1F (NASA NSIDC) | ✅ | ✅ | ✅ | ✅ |
 | MODIS snow cover MOD10A1 (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
@@ -85,7 +85,7 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### SAR (`esd.sar`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | Sentinel-1 RTC (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
 | Sentinel-1 RTC OPERA (CMR-STAC ASF) | ✅ | ✅ | ✅ | ✅ |
@@ -96,7 +96,7 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Optical imagery (`esd.optical`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | HLS L30 (CMR-STAC LPCLOUD) | ✅ | ✅ | ✅ | ✅ |
 | HLS S30 (CMR-STAC LPCLOUD) | ✅ | ✅ | ✅ | ✅ |
@@ -110,7 +110,7 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Terrain (`esd.terrain`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | CHILI (GEE/CSP ERGo) | ✅ | ✅ | ✅ | ✅ |
 | Copernicus DEM (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
@@ -132,7 +132,7 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Land cover (`esd.land`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | Forest cover fraction (Zenodo) | ✅ | ✅ | ✅ | ✅ |
 | Forest cover fraction (GEE/CGLS-LC100) | ✅ | ✅ | ✅ | ✅ |
@@ -143,7 +143,7 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Hydrography (`esd.hydro`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | HUC geometries (USGS WBD REST) | ✅ | ✅ | ✅ | ✅ |
 | HUC geometries (GEE/USGS WBD) | ✅ | ✅ | ✅ | ✅ |
@@ -155,15 +155,15 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Boundaries (`esd.boundaries`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | Natural Earth countries (naciscdn) | ✅ | ✅ | ✅ | ✅ |
-| geoBoundaries countries (ADM0, gbOpen) | ✅ | ✅ | ✅ | <abbr title="RuntimeError: Unreachable: HTTP 504">❌</abbr> |
+| geoBoundaries countries (ADM0, gbOpen) | ✅ | ✅ | ✅ | ✅ |
 | Natural Earth states and provinces (naciscdn) | ✅ | ✅ | ✅ | ✅ |
 | US Census states (cartographic boundaries) | ✅ | ✅ | ✅ | ✅ |
-| geoBoundaries states and provinces (ADM1, gbOpen) | ✅ | ✅ | ✅ | <abbr title="RuntimeError: Unreachable: HTTP 504">❌</abbr> |
+| geoBoundaries states and provinces (ADM1, gbOpen) | ✅ | ✅ | ✅ | ✅ |
 | US Census counties (cartographic boundaries) | ✅ | ✅ | ✅ | ✅ |
-| geoBoundaries admin units (ADM2, gbOpen) | ✅ | ✅ | ✅ | <abbr title="RuntimeError: Unreachable: HTTP 504">❌</abbr> |
+| geoBoundaries admin units (ADM2, gbOpen) | ✅ | ✅ | ✅ | ✅ |
 | RGI 7.0 glacier outlines (NSIDC) | ✅ | ✅ | ✅ | ✅ |
 | RGI 6.0 glacier outlines (NSIDC) | ✅ | ✅ | ✅ | ✅ |
 | RGI 6.0 glacier outlines (OGGM mirror) | ✅ | ✅ | ✅ | ✅ |
@@ -172,7 +172,7 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Climate (`esd.climate`)
 
-| Data Source | Latest (Nov 30) | Nov 23 | Nov 16 | Nov 9 |
+| Data Source | Latest (Dec 7) | Nov 30 | Nov 23 | Nov 16 |
 | :---------- | :------: | :------: | :------: | :------: |
 | ARCO-ERA5 (GCS anonymous) | ✅ | ✅ | ✅ | ✅ |
 | ERA5 (Google Earth Engine) | ✅ | ✅ | ✅ | ✅ |
