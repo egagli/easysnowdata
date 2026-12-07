@@ -17,6 +17,10 @@
     "### Removed:",
     "-",
     "-->",
+    "## [v14.1.2](https://github.com/asfadmin/Discovery-asf_search/compare/v14.1.1...v14.1.2)",
+    "### Fixed",
+    "- Fixed `ValueError` when searching with a `range` object, e.g. `asf.search(frame=range(500, 512))`",
+    "---",
     "## [v14.1.1](https://github.com/asfadmin/Discovery-asf_search/compare/v14.1.0...v14.1.1)",
     "### Fixed",
     "- Fixed `sizeMB` output for jsonlite for migrated dataset",
@@ -595,10 +599,6 @@
     "### Fixed",
     "- Harmonizes `search()`, `geo_search()`, and `search_count()` parameters",
     "- Updates python version requirement in `setup.py` to 3.8+",
-    "### Changed",
-    "- search method params with `Iterable` type hinting now changed to `Sequence`",
-    "- search method param validators updated to support `Sequence` type",
-    "------",
-    "## [v6.7.2](https://github.com/asfadmin/Discovery-asf_search/compare/v6.7.1...v6.7.2)"
+    "### Changed"
   ]
 }

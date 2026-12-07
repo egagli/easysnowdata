@@ -1,7 +1,7 @@
 {
   "format": 2,
   "lines": [
-    "Changelog - awesome-gee-community-catalog",
+    "Data Changelog - awesome-gee-community-catalog",
     "awesome-gee-community-catalog",
     "History of the Community Catalog",
     "Stay updated & contribute",
@@ -164,6 +164,7 @@
     "Gridded Livestock Density Kazakhstan (2000-2019)",
     "High Resolution 1m Global Canopy Height Maps",
     "NAIP-CHM 0.6-meter Resolution Canopy Height Model for CONUS",
+    "Global Canopy Atlas (GCA)",
     "High Resolution Amazon Canopy Tree Height Dataset",
     "CTrees Global Aboveground Biomass 100m (2000–2025)",
     "ETH Global Sentinel-2 10m Canopy Height (2020)",
@@ -349,12 +350,15 @@
     "Submit update request for dataset in community catalog",
     "Bug report for dataset in community catalog",
     "Submit example for dataset in community catalog",
-    "Added Vantor (Maxar) Open Data: Hurricane Simon (Mexico) 2026",
-    "Added Planet Labs Disaster Data: Panama Earthquake (Azuero Peninsula) 2026",
-    "Added NOAA Emergency Response Imagery: Hurricane Isaias 2026",
+    "Added Community Catalog Publication for quick citation per page",
+    "Added Global Canopy Atlas(GCA)",
+    "Updated citation for NAIP-CHM 0.6-meter Resolution Canopy Height Model for CONUS",
     "Updated PRISM 800m Daily Datasets",
     "Updated daily updates to USGS Global Earthquake dataset",
     "Updated Weekly updates to USDM drought monitor",
+    "Added Vantor (Maxar) Open Data: Hurricane Simon (Mexico) 2026",
+    "Added Planet Labs Disaster Data: Panama Earthquake (Azuero Peninsula) 2026",
+    "Added NOAA Emergency Response Imagery: Hurricane Isaias 2026",
     "Added a landing page for awesome-gee-community-catalog.org",
     "Moved from Mkdocs Material to Zensical to mitigate for Mkdocs Material EOL",
     "Added CYGNSS Fractional Inundation",
@@ -596,10 +600,6 @@
     "Added geeSEBAL-MODIS Continental scale ET for South America",
     "Added ESA CCI Global Forest Above Ground Biomass",
     "Updated Canada Landsat Derived Wildfire disturbance & Magnitude 1985-2020",
-    "Released 1.0.8 for awesome gee community catalog & catalog stats",
-    "Added Global Fungi database of sample collection from various studies",
-    "Added HySpecNet-11K Hyperspectral Benchmark dataset",
-    "Updated Global maps of habitat types",
-    "Updated Global Human Modification dataset from v1 to v1.5 including stressor collections."
+    "Released 1.0.8 for awesome gee community catalog & catalog stats"
   ]
 }
