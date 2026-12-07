@@ -5,29 +5,29 @@
     "daily": 135
   },
   "awdb": {
-    "active": 4397,
+    "active": 4396,
     "count": 7151,
     "daily": 1219
   },
   "cdec": {
     "active": 564,
     "count": 564,
-    "daily": 145
+    "daily": 146
   },
   "ceaza": {
-    "active": 9,
+    "active": 8,
     "count": 17,
     "daily": 17
   },
   "databc": {
-    "active": 276,
-    "count": 571,
-    "daily": 181
+    "active": 274,
+    "count": 573,
+    "daily": 183
   },
   "fmi": {
     "active": 254,
-    "count": 2458,
-    "daily": 2458
+    "count": 2457,
+    "daily": 2457
   },
   "hydroquebec": {
     "active": 143,
@@ -35,12 +35,12 @@
     "daily": 144
   },
   "nve": {
-    "active": 1903,
-    "count": 1903,
+    "active": 1900,
+    "count": 1900,
     "daily": 32
   },
   "slf": {
-    "active": 252,
+    "active": 251,
     "count": 325,
     "daily": 314
   },

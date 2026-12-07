@@ -12,15 +12,15 @@
     "url": "https://github.com/nsidc/earthaccess/releases"
   },
   "earthengine-api": {
-    "latest_version": "1.7.53",
+    "latest_version": "1.7.55",
     "url": "https://pypi.org/project/earthengine-api/"
   },
   "geopandas": {
-    "latest_version": "1.2.0",
+    "latest_version": "1.2.1",
     "url": "https://pypi.org/project/geopandas/"
   },
   "icechunk": {
-    "latest_version": "2.4.0",
+    "latest_version": "2.4.1",
     "url": "https://github.com/earth-mover/icechunk/releases"
   },
   "odc-geo": {
@@ -52,7 +52,7 @@
     "url": "https://rasterio.readthedocs.io/en/stable/"
   },
   "rioxarray": {
-    "latest_version": "0.25.1",
+    "latest_version": "0.25.2",
     "url": "https://pypi.org/project/rioxarray/"
   },
   "sphinx-gallery": {
@@ -64,7 +64,7 @@
     "url": "https://virtualizarr.readthedocs.io/en/latest/releases.html"
   },
   "xarray": {
-    "latest_version": "2026.9.0",
+    "latest_version": "2026.12.0",
     "url": "https://docs.xarray.dev/en/stable/whats-new.html"
   },
   "xee": {
