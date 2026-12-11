@@ -18,6 +18,7 @@ from .southern_andes.southern_andes_client import (
     SouthernAndesError,
 )
 from .syke.syke_client import SYKEClient, SYKEError
+from .usgs.usgs_client import USGSClient, USGSError
 from .yukon.yukon_client import YukonClient, YukonError
 
 __all__ = [
@@ -55,6 +56,8 @@ __all__ = [
     "SYKEError",
     "SouthernAndesClient",
     "SouthernAndesError",
+    "USGSClient",
+    "USGSError",
     "YukonClient",
     "YukonError",
 ]

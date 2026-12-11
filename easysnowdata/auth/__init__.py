@@ -27,6 +27,7 @@ from easysnowdata.auth.earthengine import EarthEngineProvider
 from easysnowdata.auth.nve import NVEProvider
 from easysnowdata.auth.planet import PlanetProvider
 from easysnowdata.auth.planetary_computer import PlanetaryComputerProvider
+from easysnowdata.auth.usgs import USGSProvider
 
 __all__ = [
     "CredentialError",
@@ -54,6 +55,7 @@ PROVIDERS: dict[str, Provider] = {
         PlanetProvider(),
         NVEProvider(),
         AisoriProvider(),
+        USGSProvider(),
     )
 }
 # Providers shown in the import-time line (the optional, anonymous ones are not)

@@ -53,6 +53,7 @@ class TestRegistry:
             "planet",
             "nve",
             "aisori",
+            "usgs",
         ]
 
     def test_get_unknown_raises(self):

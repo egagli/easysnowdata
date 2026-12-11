@@ -294,7 +294,7 @@ products = ["rgi-glaciers"]
 id = "stations-counts"
 networks = [
     "awdb", "cdec", "databc", "nve", "yukon",
-    "alberta", "hydroquebec", "slf", "snih", "ceaza", "fmi",
+    "alberta", "hydroquebec", "slf", "snih", "ceaza", "fmi", "usgs",
 ]
 products = ["snow-station-archive"]
 # nve needs an API key: upstream_watch.yml passes the NVE_API_KEY secret.
@@ -312,6 +312,7 @@ products = ["snow-station-archive"]
 "snih" = ["snih-stations", "snow-station-archive"]
 "ceaza" = ["ceaza-stations", "snow-station-archive"]
 "fmi" = ["fmi-stations"]
+"usgs" = ["usgs-stations"]
 
 # Dependencies: the PyPI JSON for each, with a link to its changelog.
 [[pypi]]
@@ -467,6 +468,14 @@ id = "page-fmi-wfs-manual"
 # own HTTP 400 answers.
 url = "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services"
 products = ["fmi-stations"]
+
+[[page]]
+id = "page-usgs-ogcapi-docs"
+# The USGS Water Data OGC API docs: collections, paging, rate limits and the
+# API key USGSClient reads. The 1100-day limit on a continuous request and
+# the 50 000-feature page come from the API's own answers, not this page.
+url = "https://api.waterdata.usgs.gov/docs/ogcapi/"
+products = ["usgs-stations"]
 
 [[page]]
 id = "page-earth-search"
