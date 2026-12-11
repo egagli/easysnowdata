@@ -170,6 +170,25 @@ STATION_LISTS.update(
             _st("101932", "Sodankylä Tähtelä", 67.37, 26.63, network_code="AWS"),
             _st("100694", "Kitee Närsäkkälä", 61.92, 30.14, network_code="PRCP"),
         ],
+        # USGS: an hourly met station is daily once resampled; a site with
+        # only field readings of snow depth is periodic
+        "usgs": [
+            _st(
+                "USGS-390012106455401",
+                "Taylor Pass",
+                39.0,
+                -106.77,
+                has_hourly_swe=True,
+                has_hourly_snwd=True,
+            ),
+            _st(
+                "USGS-411500073043801",
+                "CT RT 15 STA 241 Milford",
+                41.25,
+                -73.08,
+                has_periodic_snwd=True,
+            ),
+        ],
     }
 )
 
@@ -360,6 +379,8 @@ def test_advertised_daily_reads_each_networks_own_signal(stub_clients):
     assert bool(inv.loc["CEAZA-CDC", "daily"]) is False
     assert bool(inv.loc["FMI-101932", "daily"]) is True
     assert bool(inv.loc["FMI-100694", "daily"]) is True  # closed, still daily
+    assert bool(inv.loc["USGS-390012106455401", "daily"]) is True  # hourly
+    assert bool(inv.loc["USGS-411500073043801", "daily"]) is False  # field only
 
 
 def test_daily_only_keeps_the_advertised_stations_on_the_live_route(stub_clients):
@@ -378,6 +399,7 @@ def test_daily_only_keeps_the_advertised_stations_on_the_live_route(stub_clients
         "CEAZA-HDC",
         "FMI-101932",
         "FMI-100694",
+        "USGS-390012106455401",
     }
 
 
@@ -451,6 +473,22 @@ def test_load_reaches_the_networks_added_in_october_2026(stub_clients, monkeypat
     )
     # Every station came back with data under its own code
     assert int(ds["swe"].notnull().sum()) == 6 * 3
+
+
+def test_load_reaches_usgs_with_its_own_ids(stub_clients):
+    """USGS codes are the API's ids: nothing is stripped, and the code shape
+    alone says which network to ask."""
+    ds = esd.stations.load(
+        ["USGS-390012106455401"],
+        interval="hourly",
+        time="2025-01-01/2025-01-03",
+    )
+    call = stub_clients["usgs"].calls[-1]
+    assert call["station_ids"] == ["USGS-390012106455401"]
+    assert call["interval"] == "hourly"
+    assert call["variables"] == ["swe", "snwd"]
+    assert ds["station"].values.tolist() == ["USGS-390012106455401"]
+    assert networks.guess_network("USGS-390012106455401") == "usgs"
 
 
 def test_load_reaches_fmi_and_asks_it_for_depth_only(stub_clients):

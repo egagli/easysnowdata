@@ -48,6 +48,7 @@ PRODUCT_IDS = {
     "snih": "snih-stations",
     "ceaza": "ceaza-stations",
     "fmi": "fmi-stations",
+    "usgs": "usgs-stations",
 }
 
 #: SLF datasets ``inventory(source="clients")`` lists, in this order.
@@ -212,8 +213,8 @@ def inventory(
     networks
         Which networks to list — any of ``"awdb"``, ``"cdec"``, ``"databc"``,
         ``"nve"``, ``"yukon"``, ``"alberta"``, ``"hydroquebec"``, ``"slf"``,
-        ``"snih"``, ``"ceaza"``, ``"fmi"``. ``None`` (default) means all of
-        them.
+        ``"snih"``, ``"ceaza"``, ``"fmi"``, ``"usgs"``. ``None`` (default)
+        means all of them.
     daily_only
         Keep only stations with a daily-or-better SWE or snow-depth record.
         On ``source="archive"`` this is the **probe-verified** verdict
@@ -399,6 +400,16 @@ def _advertised_daily(
             # Every station of the four snow-depth networks reports daily
             # depth; the archive's probe decides whether it has any
             out.append(bool(station.get("network_code")))
+        elif network == "usgs":
+            # USGS daily values, or a continuous snow series the archive can
+            # resample; stations with only field readings are periodic
+            out.append(
+                any(
+                    station.get(f"has_{cadence}_{kind}")
+                    for cadence in ("daily", "hourly")
+                    for kind in ("swe", "snwd")
+                )
+            )
         elif network == "snih":
             # Code 73 is a snow pillow; the courses (74) are periodic
             out.append(73 in (station.get("snow_codes") or ()))
@@ -503,7 +514,9 @@ def load(
     interval
         ``"daily"`` (default), ``"hourly"``, ``"monthly"``, … — the shared
         interval vocabulary. A network that cannot serve it raises its own
-        ``{Client}Error`` rather than quietly resampling.
+        ``{Client}Error`` rather than quietly resampling. USGS serves only
+        its own daily values, which most of its snow stations do not have:
+        ask it for ``"hourly"``.
     networks
         Pin every station to this network (or these networks) instead of
         working out which one each code belongs to.
