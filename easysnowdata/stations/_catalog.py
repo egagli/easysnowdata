@@ -579,6 +579,59 @@ FMI_PRODUCT = Product(
     tags=("snow depth", "stations", "finland"),
 )
 
+USGS_PRODUCT = Product(
+    id="usgs-stations",
+    theme="stations",
+    title="USGS snow and meteorological stations",
+    description=(
+        "Hourly SWE, snow depth, snow density and snowpack liquid water "
+        "content from the high-elevation meteorological stations the U.S. "
+        "Geological Survey runs in the Colorado headwaters (most installed "
+        "from 2021 for the Next Generation Water Observing System in the "
+        "Upper Colorado River Basin), plus a few in Wyoming, California and "
+        "New York, and snow depth at road-weather and stream sites in New "
+        "England and New York. None of them is in NRCS AWDB. Most have no "
+        "USGS daily values: ask for interval='hourly'. Station codes are the "
+        "API's monitoring-location ids (USGS-390012106455401, Taylor Pass)."
+    ),
+    sources=(
+        Source(
+            id="usgs",
+            provider="stations",
+            location=networks.NETWORKS["usgs"].api_url,
+            extent="United States (mostly the Colorado headwaters)",
+            temporal="2021/present (met stations); 2012/present (snow depth)",
+            latency="hours",
+            notes=(
+                "the USGS Water Data OGC API v1; no account. An optional API "
+                "key in API_USGS_PAT raises the rate limits. Values are mostly "
+                "provisional"
+            ),
+            title="USGS Water Data API v1",
+            health=_health_probe(
+                "USGS Water Data API (time-series metadata)",
+                f"{networks.NETWORKS['usgs'].api_url}/collections/"
+                "time-series-metadata/items?f=json&parameter_code=72341&limit=1",
+            ),
+        ),
+    ),
+    variables=variables_for("usgs"),
+    citation=(
+        "U.S. Geological Survey, USGS Water Data for the Nation, "
+        "https://doi.org/10.5066/F7P55KJN."
+    ),
+    license="Public domain (US government data; CC0 1.0 on the DOI record)",
+    loader=_LOADER,
+    examples=("station_datasets/plot_usgs.py",),
+    references=(
+        "https://api.waterdata.usgs.gov/docs/ogcapi/",
+        "https://api.waterdata.usgs.gov/signup/",
+        "https://www.usgs.gov/mission-areas/water-resources/science/"
+        "next-generation-water-observing-system-upper-colorado-river",
+    ),
+    tags=("swe", "snow depth", "snow density", "stations", "usa", "colorado"),
+)
+
 PRODUCTS: tuple[Product, ...] = (
     AWDB_PRODUCT,
     CDEC_PRODUCT,
@@ -591,6 +644,7 @@ PRODUCTS: tuple[Product, ...] = (
     SNIH_PRODUCT,
     CEAZA_PRODUCT,
     FMI_PRODUCT,
+    USGS_PRODUCT,
 )
 
 catalog.register(*PRODUCTS, replace=True)

@@ -13,7 +13,9 @@ station identifier in that network. Two spellings matter:
     and FMI codes add a prefix (``"ARB-05BB803"``, ``"SLF-IMIS-WFJ2"``,
     ``"SNIH-12817"``, ``"CEAZA-HDC"``, ``"FMI-101932"``), as
     global_snow_networks names them; for the rest the code *is* the station
-    id.
+    id. USGS ids already carry their agency (``"USGS-390012106455401"``, the
+    Water Data API's ``monitoring_location_id``), so for USGS too the code is
+    the id.
 
 :func:`split_by_network` turns a mix of codes, station ids and inventory rows
 into ``{network_id: [station_id, …]}``, which is what :func:`easysnowdata.stations.load`
@@ -221,6 +223,20 @@ NETWORKS: dict[str, Network] = {
         # "FMI-101932": the fmisid, prefixed
         code_pattern=r"^FMI-",
         code_prefix="FMI-",
+    ),
+    "usgs": Network(
+        id="usgs",
+        title="USGS snow and meteorological stations (Water Data APIs)",
+        client="USGSClient",
+        # The optional `usgs` provider's key only lifts rate limits
+        requires=(),
+        extent="United States (mostly the Colorado headwaters)",
+        data_provider="U.S. Geological Survey Water Data APIs",
+        api_url="https://api.waterdata.usgs.gov/ogcapi/v1",
+        id_key="station_id",
+        # "USGS-390012106455401": the API's monitoring_location_id, which
+        # carries the agency prefix itself
+        code_pattern=r"^USGS-\d+$",
     ),
 }
 

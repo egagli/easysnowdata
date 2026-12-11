@@ -57,6 +57,8 @@ def test_only_nve_needs_a_credential():
         "snih": (),
         "ceaza": (),
         "fmi": (),
+        # The optional `usgs` key only lifts rate limits; nothing requires it
+        "usgs": (),
     }
     assert networks.get("nve").requires == ("nve",)
 

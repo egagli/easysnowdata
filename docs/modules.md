@@ -23,10 +23,14 @@ supporting modules sit underneath them.
   Alberta's pillows and courses, Germany's DWD, Finland's Syke and FMI
   (snow courses and daily snow depth), Switzerland's
   SLF, Russia's route snow surveys, daily snow depth in the Southern Andes, and
-  Andean snow pillows and sensors from Argentina's SNIH and Chile's CEAZA.
+  Andean snow pillows and sensors from Argentina's SNIH and Chile's CEAZA, and
+  the {term}`USGS` snow and meteorological stations (hourly SWE, depth and
+  density, mostly in the Colorado headwaters, from {term}`NGWOS`).
   Much of it is periodic SWE or daily snow
-  depth rather than daily SWE, so it is kept out of `inventory()`, `load()` and
-  the daily archive; every record says its own `interval`.
+  depth rather than daily SWE, so it is kept out of the daily archive.
+  `inventory()` and `load()` reach Alberta, Hydro-Québec, SLF, SNIH, CEAZA,
+  FMI and USGS as well as the five networks above; every record says its own
+  `interval`.
   [Examples](auto_examples/station_datasets/index.rst)
 
 `esd.snow`

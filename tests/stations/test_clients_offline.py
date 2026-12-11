@@ -67,6 +67,8 @@ from easysnowdata.stations.clients.southern_andes import (
 )
 from easysnowdata.stations.clients.syke import SYKEClient, SYKEError
 from easysnowdata.stations.clients.syke import syke_client as syke
+from easysnowdata.stations.clients.usgs import USGSClient, USGSError
+from easysnowdata.stations.clients.usgs import usgs_client as usgs
 from easysnowdata.stations.clients.yukon import YukonClient, YukonError
 from easysnowdata.stations.clients.yukon.yukon_client import (
     _resolve_variables as yukon_resolve,
@@ -396,6 +398,7 @@ _ALL_CLIENT_MODULES = (
     "snih",
     "ceaza",
     "fmi",
+    "usgs",
 )
 
 
@@ -510,6 +513,7 @@ _NEW_CLIENTS = (
     (SNIHClient, SNIHError, "19145", "hourly"),
     (CEAZAClient, CEAZAError, "TPF", "periodic"),
     (FMIClient, FMIError, "101932", "periodic"),
+    (USGSClient, USGSError, "USGS-390012106455401", "monthly"),
 )
 
 
@@ -555,6 +559,7 @@ def test_new_clients_data_flags_importable():
     assert dwd.DATA_FLAGS["10"].startswith("Quality control finished")
     assert set(syke.DATA_FLAGS) == {"96", "110", "117"}
     assert set(fmi.DATA_FLAGS) == {"snow_free", "no_precipitation"}
+    assert {"Approved", "Provisional"} <= set(usgs.DATA_FLAGS)
     assert "NSIDC:3" in rihmi.DATA_FLAGS and "Q1:9" in rihmi.DATA_FLAGS
 
 
@@ -572,6 +577,7 @@ def test_new_clients_snow_output_units_are_cm():
         "snih": snih.VARIABLES,
         "ceaza": ceaza.VARIABLES,
         "fmi": fmi.VARIABLES,
+        "usgs": usgs.VARIABLES,
     }
     bad = {
         (name, key): info["output_units"]

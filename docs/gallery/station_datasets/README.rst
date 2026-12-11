@@ -21,6 +21,9 @@ They differ from the daily networks in what they measure and how often.
   feed), the automated stations in CanSWE, Alberta's pillows (which AWDB
   also mirrors), Argentina's snow pillows (SNIH) and CEAZA's SWE sensors in
   the Chilean Andes.
+- **Hourly SWE, depth and density.** The USGS meteorological stations in the
+  Colorado headwaters (from 2021), with a few in Wyoming, California and New
+  York. USGS publishes no daily values for most of them.
 
 Every record carries an ``interval`` (``"daily"``, ``"periodic"``, ``"hourly"``,
 …), so check it before treating a series as daily. The clients return plain
