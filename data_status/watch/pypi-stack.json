@@ -12,7 +12,7 @@
     "url": "https://github.com/nsidc/earthaccess/releases"
   },
   "earthengine-api": {
-    "latest_version": "1.7.55",
+    "latest_version": "1.7.56",
     "url": "https://pypi.org/project/earthengine-api/"
   },
   "geopandas": {
@@ -20,7 +20,7 @@
     "url": "https://pypi.org/project/geopandas/"
   },
   "icechunk": {
-    "latest_version": "2.4.1",
+    "latest_version": "2.4.2",
     "url": "https://github.com/earth-mover/icechunk/releases"
   },
   "odc-geo": {
