@@ -1,13 +1,9 @@
 {
   "alberta": {
-    "active": 186,
-    "count": 291,
-    "daily": 135
+    "count": "unreachable: AlbertaError"
   },
   "awdb": {
-    "active": 4396,
-    "count": 7151,
-    "daily": 1219
+    "count": "unreachable: AWDBError"
   },
   "cdec": {
     "active": 564,
@@ -26,8 +22,8 @@
   },
   "fmi": {
     "active": 254,
-    "count": 2457,
-    "daily": 2457
+    "count": 2456,
+    "daily": 2456
   },
   "hydroquebec": {
     "active": 143,
@@ -35,19 +31,20 @@
     "daily": 144
   },
   "nve": {
-    "active": 1900,
-    "count": 1900,
+    "active": 1889,
+    "count": 1889,
     "daily": 32
   },
   "slf": {
-    "active": 251,
-    "count": 325,
-    "daily": 314
+    "count": "unreachable: SLFError"
   },
   "snih": {
-    "active": 31,
-    "count": 51,
-    "daily": 35
+    "count": "unreachable: SNIHError"
+  },
+  "usgs": {
+    "active": 22,
+    "count": 37,
+    "daily": 32
   },
   "yukon": {
     "active": 77,
