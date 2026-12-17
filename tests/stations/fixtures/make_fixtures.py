@@ -112,9 +112,11 @@ STATIONS = [
         "longitude": -119.2,
         "elevation_m": 2134.0,
         "state": "CA",
-        "operator": "CA DWR",
+        # Missing string metadata, as many periodic sites have upstream: a
+        # station table with these rows in it must still load from the store.
+        "operator": None,
         "data_provider": "CDEC (CA DWR)",
-        "status": "Active",
+        "status": None,
         "is_active": True,
         "daily_or_better": False,
         "daily_verified": True,
@@ -162,6 +164,10 @@ def _series(code: str) -> pd.DataFrame:
     # missing values are empty, never the string "nan" (DESIGN.md §6.3).
     frame["snwd_cm"] = np.nan if code == "QUA" else np.round(swe * 3.2, 3)
     frame.loc[1, "wteq_cm"] = np.nan  # a genuine gap
+    if code == "12.142.0":
+        # Bakko's record starts three days after the others', so a load of
+        # Bakko alone has leading days the store holds only as NaN.
+        frame = frame.iloc[3:].reset_index(drop=True)
     return frame
 
 
@@ -222,6 +228,14 @@ def _write_zarr_stores(target: Path) -> None:
         swe[i, pos] = frame["wteq_cm"].to_numpy(dtype="float32")
         snd[i, pos] = frame["snwd_cm"].to_numpy(dtype="float32")
     meta = {s["code"]: s for s in STATIONS}
+
+    def text(key: str) -> np.ndarray:
+        # Variable-length strings, as the published store holds its station
+        # metadata (Zarr ``string``, read back as numpy's StringDType); a
+        # fixed-width ``<U`` coordinate would hide dtype bugs the real store
+        # trips.
+        return np.array([meta[c][key] or "" for c in codes], dtype=object)
+
     ds = xr.Dataset(
         {
             "swe": (("station", "time"), swe, {"units": "cm"}),
@@ -230,11 +244,9 @@ def _write_zarr_stores(target: Path) -> None:
         coords={
             "station": codes,
             "time": time,
-            "name": ("station", np.array([meta[c]["name"] for c in codes], dtype=str)),
-            "client": (
-                "station",
-                np.array([meta[c]["client"] for c in codes], dtype=str),
-            ),
+            "name": ("station", text("name")),
+            "client": ("station", text("client")),
+            "operator": ("station", text("operator")),
             "latitude": ("station", np.array([meta[c]["latitude"] for c in codes])),
             "longitude": ("station", np.array([meta[c]["longitude"] for c in codes])),
         },
