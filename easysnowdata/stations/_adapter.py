@@ -507,6 +507,38 @@ def load(
         data variables are always named for the *type*, whichever spelling
         went in; the native names that fed each one are in its
         ``native_variables`` attribute.
+
+        Where a type maps to several native elements, they are merged in
+        the order below and the first non-null value wins on each day:
+
+        ================  ============================  ==========================
+        type              AWDB (SNOTEL, SCAN, …)        CDEC (CCSS) sensors
+        ================  ============================  ==========================
+        ``swe``           WTEQ                          82 SNO ADJ, 3 SNOW WC
+        ``snwd``          SNWD                          18 SNOW DP
+        ``temp``          TAVG                          30 TEMP AV
+        ``temp_max``      TMAX                          31 TEMP MX
+        ``temp_min``      TMIN                          32 TEMP MN
+        ``precip``        PRCPSA, PRCP                  45 PPT INC, 16 PPT TB
+        ``precip_accum``  PREC                          2 RAIN
+        ================  ============================  ==========================
+
+        That is the daily (and coarser) mapping. At ``interval="hourly"``
+        ``temp`` is the reading instead — AWDB TOBS, CDEC sensor 4 TEMP —
+        since neither network serves an hourly mean. A type is never
+        filled from a different statistic: a day without a daily mean has
+        no ``temp``, not a midnight reading or a maximum. Ask for a native
+        name (``"TOBS"``) to get that series under its own type.
+
+        ``precip`` is always an amount per interval (a daily increment
+        here), never a running total. ``precip_accum`` is the gauge's
+        running total — since 1 October for AWDB's PREC — and is only
+        returned when asked for. Differencing it gives increments, but
+        the gauge resets, so mind the jumps. DataBC's ASWS stations
+        publish only a running total, so they serve ``precip_accum`` and no
+        ``precip``. Other networks' mappings are in each client's
+        ``VARIABLES`` (or ``SENSORS``) registry under
+        :mod:`easysnowdata.stations.clients`.
     time
         Any form :func:`easysnowdata.temporal.parse_time` accepts:
         ``"2023-10"``, ``("2023-10-01", "2024-06-30")``, ``"2023-10/2024-06"``.

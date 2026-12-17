@@ -112,8 +112,11 @@ them natively in inches / °F / mph.
 |---|---|---|
 | `WTEQ` | Snow Water Equivalent | cm (from inches) |
 | `SNWD` | Snow Depth | cm (from inches) |
-| `TOBS` / `TMAX` / `TMIN` | Air temperature | °C (from °F) |
-| `PREC` / `PRCP` / `PRCPSA` | Precipitation | mm (from inches) |
+| `TAVG` | Daily mean air temperature (type `temp` at daily and coarser intervals) | °C (from °F) |
+| `TOBS` | Air temperature at observation time (type `temp` at hourly intervals only) | °C (from °F) |
+| `TMAX` / `TMIN` | Daily maximum / minimum (types `temp_max` / `temp_min`, never `temp`) | °C (from °F) |
+| `PRCPSA` / `PRCP` | Precipitation increment, snow-adjusted / raw (type `precip`, in that order) | mm (from inches) |
+| `PREC` | Precipitation accumulated since 1 October (type `precip_accum`, never merged into `precip`) | mm (from inches) |
 | `RHUM` | Relative humidity | % |
 | `WSPDV` / `WSPDX` | Wind speed / gust | km/h (from mph) |
 | `WDIRV` | Wind direction | degrees |
@@ -235,8 +238,9 @@ from easysnowdata.stations.clients.cdec.cdec_client import SENSORS, DATA_FLAGS, 
 | 82 | SNO ADJ | `swe` | **Preferred SWE** — quality-controlled, offset-adjusted version of sensor 3 |
 
 The registry also covers the met suite at CCSS stations (all converted to
-metric in-client): precipitation 2/45/16 (in → mm), air temperature
-4/30/31/32 (°F → °C), relative humidity 12, wind 9 (mph → km/h) / 10,
+metric in-client): precipitation 45/16 (`precip`, increments; in → mm)
+and 2 (`precip_accum`, the running gauge total; in → mm), air temperature
+4/30/31/32 (°F → °C; `temp` is 30 TEMP AV daily and 4 TEMP hourly, never both), relative humidity 12, wind 9 (mph → km/h) / 10,
 solar 103, and soil moisture 283/310/286/287.
 `get_data(variables=None)` defaults to the snow sensors.
 
@@ -451,7 +455,7 @@ and `_get_asws_sw_hourly_data()` (always hourly, SW.csv).
 | `swe_mm` | mm | `_get_asws_sw_hourly_data()` | Yes | Hourly raw pillow (SW.csv) |
 | `snwd_cm` | cm | `_get_asws_sd_data()` | Yes | Snow depth sensor (SD.csv) |
 | `air_temp_degc` | °C | `_get_asws_ta_data()` | Yes | Air temperature (TA.csv) |
-| `precip_cumul_mm` | mm | `_get_asws_pc_data()` | Yes | Cumulative precipitation (PC.csv) |
+| `precip_cumul_mm` | mm | `_get_asws_pc_data()` | Yes | Cumulative precipitation (PC.csv); type `precip_accum`, so DataBC has no `precip` |
 | `baro_press_hpa` | hPa | `_get_asws_pa_data()` | **No** | Barometric pressure (PA.csv) |
 | `wind_dir_deg` | ° | `_get_asws_ud_data()` | **No** | Wind direction (UD.csv) |
 | `wind_spd_kmh` | km/h | `_get_asws_us_data()` | **No** | Wind speed (US.csv) |
