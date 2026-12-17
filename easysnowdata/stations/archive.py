@@ -66,6 +66,7 @@ __all__ = [
     "MANIFEST_URL",
     "PAGES_BASE",
     "PRODUCT",
+    "RAW_BASE",
     "RELEASES_API",
     "REPO",
     "ZARR_URLS",
@@ -80,7 +81,12 @@ __all__ = [
 _logger = logging.getLogger(__name__)
 
 REPO = "https://github.com/egagli/global_snow_networks"
-INVENTORY_URL = f"{REPO}/raw/main/all_snow_stations.geojson"
+#: Static files come from raw.githubusercontent.com directly rather than via
+#: ``github.com/…/raw/…``, which only redirects there: some networks (campus
+#: and course JupyterHubs among them) allow the content host but not
+#: github.com or api.github.com.
+RAW_BASE = "https://raw.githubusercontent.com/egagli/global_snow_networks/main"
+INVENTORY_URL = f"{RAW_BASE}/all_snow_stations.geojson"
 #: The bundled CSVs of the latest snapshot release. Fixed-name asset, so this
 #: URL always resolves to the newest release; :func:`latest_snapshot` asks the
 #: API for the tag and date behind it. Until 2026-09 the bundle was a file
@@ -90,9 +96,7 @@ ARCHIVE_URL = f"{REPO}/releases/latest/download/all_station_csvs.tar.xz"
 RELEASES_API = (
     "https://api.github.com/repos/egagli/global_snow_networks/releases/latest"
 )
-CSV_BASE = (
-    "https://raw.githubusercontent.com/egagli/global_snow_networks/main/data/stations/"
-)
+CSV_BASE = f"{RAW_BASE}/data/stations/"
 #: The chunked archive, rebuilt into that repo's Pages artefact on every
 #: deploy (its DESIGN.md §6.5). Two stores, same observations, two chunk
 #: layouts; ``archive.json`` beside them names the commit they were built from.
@@ -440,30 +444,60 @@ def _from_zarr(
     wanted = [
         name for name, column in _STORE_COLUMNS.items() if COLUMNS[column][0] in types
     ]
-    ds = store_ds[wanted]
-    # reindex, not sel: a code the store lacks (the probe has not verified it)
-    # becomes an all-NaN row, as on the CSV routes. With no codes named, the
-    # station axis is sorted, as the tarball route sorts it.
-    axis = (
-        [str(c) for c in codes]
-        if codes is not None
-        else sorted(str(c) for c in ds["station"].values)
-    )
-    ds = ds.reindex(station=axis)
+    # Only the data arrays: the store's own station metadata (name, operator,
+    # …) is variable-length strings, read back as numpy's StringDType, which
+    # cannot hold the NaN that padding to a code the store lacks would put in
+    # it. _finish attaches the inventory's metadata instead, which also
+    # covers those codes.
+    ds = store_ds[wanted].reset_coords(drop=True)
+    store_rows = {str(c): i for i, c in enumerate(ds["station"].values)}
+    # With no codes named, the station axis is sorted, as the tarball route
+    # sorts it.
+    axis = [str(c) for c in codes] if codes is not None else sorted(store_rows)
+    start = None
     if window is not None:
         start, end = window
         ds = ds.sel(time=slice(start, end))
-    ds = ds.reset_coords(drop=True).load()
-    ds = ds.rename({name: COLUMNS[_STORE_COLUMNS[name]][0] for name in wanted})
-    ds = ds.astype("float64")
+    # Read only the stations the store has, by position (lazy, orthogonal
+    # indexing), rather than reindexing to *axis*. Padding missing codes
+    # with NaN through reindex makes xarray materialize each whole store
+    # variable before masking it: 600 MB a variable, whatever was asked for.
+    present = [c for c in dict.fromkeys(axis) if c in store_rows]
+    ds = ds.isel(station=[store_rows[c] for c in present])
+    reads = {name: ds[name].transpose("station", "time").values for name in wanted}
     times = pd.DatetimeIndex(ds["time"].values, name="time")
+    first = 0
+    if start is None:
+        # No start asked for: begin at these stations' first observation
+        # rather than at the store's (1892), as the CSV routes' time axis
+        # already does. An explicit start is honoured exactly.
+        first = min((_first_observed(v) for v in reads.values()), default=0)
+    # Each variable goes into a float64 grid on the requested station axis
+    # (a code the store lacks — the probe has not verified it — stays an
+    # all-NaN row, as on the CSV routes), one at a time, dropping each
+    # float32 read as it goes so the peak is the result plus one read.
+    source_row = pd.Series({c: i for i, c in enumerate(present)}, dtype="float64")
+    rows = source_row.reindex(axis).to_numpy()
+    filled = ~np.isnan(rows)
+    data_vars = {}
+    for name in wanted:
+        values = reads.pop(name)
+        grid = np.full((len(axis), len(times) - first), np.nan, dtype="float64")
+        grid[filled] = values[rows[filled].astype(int), first:]
+        del values
+        data_vars[COLUMNS[_STORE_COLUMNS[name]][0]] = (("station", "time"), grid)
     return xr.Dataset(
-        {name: (("station", "time"), ds[name].values) for name in ds.data_vars},
-        coords={
-            "station": np.array([str(c) for c in ds["station"].values], dtype="str"),
-            "time": times,
-        },
+        data_vars,
+        coords={"station": np.array(axis, dtype="str"), "time": times[first:]},
     )
+
+
+def _first_observed(values: Any) -> int:
+    """Index of the first time step any station observed; the length if none."""
+    import numpy as np  # noqa: PLC0415
+
+    observed = np.isfinite(values).any(axis=0)
+    return int(observed.argmax()) if observed.any() else len(observed)
 
 
 def load(
@@ -502,7 +536,9 @@ def load(
         named stations up to 64 come from ``by_station.zarr`` (a whole record
         is one chunk), anything wider from ``by_time.zarr`` (one water year of
         every station is one or two chunks). Its ``time`` axis is complete
-        and daily between the first and last observation, and its values are
+        and daily, from the selected stations' first observation (or the
+        start of *time*, when one is given) to the store's last day, and
+        its values are
         stored as float32 (returned as float64), so they agree with the CSV
         routes to float32 precision. When the store cannot be read and no
         *source* was asked for, the snapshot route below is used instead,
@@ -535,11 +571,24 @@ def load(
 
     Notes
     -----
-    The whole archive is about 1 550 stations by 47 000 days, so asking for
-    all of it materializes roughly 1.2 GB of float64 (measured on the tarball
-    route: 31 s and under 2 GB of peak memory). Pass *time*, *aoi* or
-    *stations* when you do not need every cell — on the default route that
-    also cuts the download to the chunks touched, measured at 0.7 MB for one
+    **Mind the memory with no *time*.** The archive runs from 1892 to today
+    (about 49 000 days), so every station for its whole record is about
+    2.5 GB of float64. Each 1 000 stations by 49 000 days is about 400 MB per
+    variable. With no start date the grid begins at the selected stations'
+    first observation instead of 1892, which helps when they are all
+    recent. A handful of long snow courses still pull the start back
+    decades, though, and everything before each station's own record is NaN.
+    On a small machine (a 4 GB JupyterHub, say), pass *time*:
+
+    >>> ds = esd.stations.archive.load(stations_gdf,
+    ...                                time="2015-10-01/2024-09-30")  # doctest: +SKIP
+
+    and, to drop the days no station observed afterwards:
+
+    >>> ds = ds.dropna("time", how="all")  # doctest: +SKIP
+
+    *aoi* and *stations* narrow it too. On the default route all three also
+    cut the download to the chunks touched, measured at 0.7 MB for one
     water year of every station and 0.5 MB for one station's whole record.
 
     Examples
@@ -589,14 +638,19 @@ def load(
             # rather than to an error (REVAMP_PLAN §9.3).
             src = product.source("github-tarball")
             frames, snapshot = _from_tarball(set(codes) if codes is not None else None)
+            # The whole exception, type and all, not just str(exc): the
+            # fallback is slow and silent about its cause otherwise, and a
+            # dtype error reads nothing like an outage.
             _logger.warning(
-                "Could not read the chunked archive at %s (%s); read the bundled "
-                "CSVs of snapshot %s (%s) instead, which may be behind the daily "
-                "archive.",
+                "Could not read the chunked archive at %s (%s: %s); read the "
+                "bundled CSVs of snapshot %s (%s) instead, which may be behind "
+                "the daily archive.",
                 ZARR_URLS[layout],
+                type(exc).__name__,
                 exc,
                 snapshot.get("tag") or "unknown",
                 snapshot.get("published_at") or "date unknown",
+                exc_info=exc,
             )
             ds = _to_dataset(frames, wanted_types, codes, inv_gdf, hemisphere, window)
             source_url = snapshot["tarball_url"]

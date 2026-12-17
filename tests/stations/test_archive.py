@@ -124,6 +124,13 @@ def test_urls_point_at_the_published_artefacts():
     assert archive.MANIFEST_URL.endswith("/archive/archive.json")
 
 
+def test_static_files_come_straight_from_the_content_host():
+    """Not via github.com/…/raw/, which some networks block while allowing
+    raw.githubusercontent.com; and nothing static needs api.github.com."""
+    for url in (archive.INVENTORY_URL, archive.csv_url(PARADISE_CODE)):
+        assert url.startswith("https://raw.githubusercontent.com/"), url
+
+
 def test_the_store_layout_follows_how_many_stations_are_named():
     assert archive._layout_for(None) == "by_time"
     assert archive._layout_for([PARADISE_CODE]) == "by_station"
@@ -421,6 +428,34 @@ def test_time_narrows_the_grid_as_it_is_built(local_archive):
 
 
 @pytest.mark.recorded
+def test_with_no_start_the_store_route_begins_at_the_first_observation(local_archive):
+    """Leading days no selected station observed are not materialized.
+
+    The real store's time axis starts in 1892; ~1 000 stations from there to
+    today is ~900 MB of mostly NaN. The CSV routes already start at the first
+    observation, and now the store route does too.
+    """
+    bakko = archive.load(["12.142.0"])
+    assert str(bakko["time"].values[0])[:10] == "2023-10-02"
+    assert bakko.sizes["time"] == 4
+    assert np.isfinite(bakko["swe"].isel(time=0)).all()
+    tarball = archive.load(["12.142.0"], source="github-tarball")
+    np.testing.assert_array_equal(bakko["time"].values, tarball["time"].values)
+    # The whole archive still starts at its earliest observation
+    assert str(archive.load()["time"].values[0])[:10] == "2023-09-29"
+
+
+@pytest.mark.recorded
+def test_an_explicit_start_is_honoured_even_before_the_first_observation(
+    local_archive,
+):
+    bakko = archive.load(["12.142.0"], time="2023-09-29/2023-10-05")
+    assert str(bakko["time"].values[0])[:10] == "2023-09-29"
+    assert bakko.sizes["time"] == 7
+    assert np.isnan(bakko["swe"].isel(time=0)).all()
+
+
+@pytest.mark.recorded
 def test_a_named_subset_keeps_the_station_axis_the_caller_asked_for(local_archive):
     ds = archive.load([PARADISE_CODE, "QUA"])
     assert list(ds["station"].values) == [PARADISE_CODE, "QUA"]
@@ -431,6 +466,47 @@ def test_a_station_without_a_csv_is_all_nan_rather_than_missing(local_archive):
     ds = archive.load([PARADISE_CODE, "08AA-SC01"])
     assert list(ds["station"].values) == [PARADISE_CODE, "08AA-SC01"]
     assert np.isnan(ds["swe"].sel(station="08AA-SC01")).all()
+
+
+@pytest.mark.recorded
+def test_a_whole_inventory_with_missing_string_metadata_reads_from_the_store(
+    local_archive, caplog
+):
+    """Regression: the default inventory (periodic sites included) on the store.
+
+    Five stations, three of them in the store. HNT and 08AA-SC01 are periodic
+    sites the store lacks, and HNT has no ``operator`` or ``status``. The
+    store keeps its own station metadata as variable-length strings
+    (StringDType), and reindexing those to the two missing codes filled them
+    with NaN, which StringDType cannot promote. The load then fell back to the
+    tarball with only a warning.
+    """
+    inv = archive.inventory()  # daily_only=False, as stations.inventory() defaults
+    assert inv["operator"].isna().any()
+    assert {"HNT", "08AA-SC01"} <= set(inv.index)
+
+    ds = archive.load(inv)
+
+    assert ds.attrs["source"] == "github-pages-zarr", caplog.text
+    assert "Could not read the chunked archive" not in caplog.text
+    assert list(ds["station"].values) == list(inv.index)
+    assert np.isnan(ds["swe"].sel(station="HNT")).all()
+    assert np.isfinite(ds["swe"].sel(station=PARADISE_CODE)).any()
+    # The metadata comes from the inventory, missing values as empty strings
+    assert ds["operator"].sel(station="HNT").item() == ""
+    assert ds["operator"].sel(station=PARADISE_CODE).item() == "USDA NRCS"
+    for coord in ds.coords.values():
+        assert coord.dtype.kind in "USfiMb", coord.name
+
+
+@pytest.mark.recorded
+def test_the_fallback_warning_carries_the_whole_exception(store_unreachable, caplog):
+    archive.load()
+    record = next(
+        r for r in caplog.records if "Could not read the chunked archive" in r.message
+    )
+    assert record.exc_info is not None  # the traceback, not just str(exc)
+    assert type(record.exc_info[1]).__name__ in record.getMessage()
 
 
 @pytest.mark.recorded
