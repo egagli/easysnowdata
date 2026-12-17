@@ -622,3 +622,23 @@ def test_the_load_docstring_table_matches_the_client_mappings():
         assert cdec == ", ".join(
             f"{n} {SENSORS[n]['short_name']}" for n in _TYPE_TO_SENSORS[type_name]
         ), type_name
+
+
+@pytest.mark.live
+def test_live_paradise_daily_temp_is_the_daily_mean_only():
+    """Regression: a day without TAVG was filled from TOBS (or TMAX, TMIN).
+
+    Paradise WY2021 has one such day; ``temp`` there came out of TAVG and
+    TOBS. Hourly, where AWDB has no TAVG, ``temp`` is the TOBS reading.
+    """
+    daily = esd.stations.load(
+        [PARADISE_CODE], variables=["temp"], time="2020-10-01/2021-09-30"
+    )
+    assert daily["temp"].attrs["native_variables"] == "TAVG"
+    hourly = esd.stations.load(
+        [PARADISE_CODE],
+        variables=["temp"],
+        time="2021-01-10/2021-01-10",
+        interval="hourly",
+    )
+    assert hourly["temp"].attrs["native_variables"] == "TOBS"

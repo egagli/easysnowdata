@@ -329,7 +329,10 @@ _TYPE_TO_SENSORS: dict[str, list[int]] = {
     # Increments only. Sensor 2 is a running gauge total: its own type.
     "precip": [45, 16],
     "precip_accum": [2],
-    "temp": [4, 30],
+    # The mean over the interval: 30 TEMP AV, a daily series. Sub-daily, the
+    # reading (sensor 4) instead; see _SUB_DAILY_TYPE_TO_SENSORS. Never both:
+    # a merge would put readings and means in one series.
+    "temp": [30],
     "temp_max": [31],
     "temp_min": [32],
     "rh": [12],
@@ -379,10 +382,24 @@ _INTERVAL_TO_CDEC_DURATION: dict[str, str] = {
 }
 
 
+#: Types that map to different sensors at sub-daily durations (H, E): there
+#: the air temperature is sensor 4's reading, not sensor 30's daily mean.
+_SUB_DAILY_TYPE_TO_SENSORS: dict[str, list[int]] = {"temp": [4]}
+
+
 def _resolve_variables_to_cdec_sensors(
     variables: list[str] | str | None,
+    duration: str = "D",
 ) -> list[int]:
-    """Translate a variables list (short names or types) to sensor numbers."""
+    """Translate a variables list (short names or types) to sensor numbers.
+
+    A type resolves for *duration* (a CDEC duration code): ``temp`` is
+    sensor 30 (TEMP AV) daily and monthly, sensor 4 (TEMP) hourly and by
+    event. A sensor named directly is passed on as given.
+    """
+    type_map = _TYPE_TO_SENSORS
+    if duration.upper() in ("H", "E"):
+        type_map = {**_TYPE_TO_SENSORS, **_SUB_DAILY_TYPE_TO_SENSORS}
     if variables is None:
         return list(SNOW_SENSORS)
     sensors: list[int] = []
@@ -394,8 +411,8 @@ def _resolve_variables_to_cdec_sensors(
     short_name_to_num = {v["short_name"]: k for k, v in SENSORS.items()}
     name_to_num = {v["name"]: k for k, v in SENSORS.items()}
     for v in var_list:
-        if v in _TYPE_TO_SENSORS:
-            for snum in _TYPE_TO_SENSORS[v]:
+        if v in type_map:
+            for snum in type_map[v]:
                 if snum not in seen:
                     sensors.append(snum)
                     seen.add(snum)
@@ -1021,8 +1038,6 @@ class CDECClient:
         if not ids:
             return []
 
-        # Resolve variables → sensor numbers
-        sensors = _resolve_variables_to_cdec_sensors(variables)
         try:
             cdec_duration = _INTERVAL_TO_CDEC_DURATION[interval.lower()]
         except KeyError:
@@ -1030,6 +1045,8 @@ class CDECClient:
                 f"Unsupported interval {interval!r} for CDEC — expected "
                 f"one of {sorted(_INTERVAL_TO_CDEC_DURATION)}."
             ) from None
+        # Resolve variables → sensor numbers, for this duration
+        sensors = _resolve_variables_to_cdec_sensors(variables, cdec_duration)
         # Sub-daily durations keep their timestamps; records get a
         # 'datetime' key and SWE priority resolves per timestamp, not per
         # calendar date (which used to collapse hourly data silently).
