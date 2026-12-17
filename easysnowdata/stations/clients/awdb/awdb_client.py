@@ -115,7 +115,7 @@ VARIABLES: dict[str, dict] = {
         "units": "°F",
         "output_units": "°C",
         "description": "Daily average air temperature. Converted in-client to °C.",
-        "notes": "Preferred over TOBS for the `temp` type: it is the daily mean, whereas TOBS is a single instantaneous reading. Over Jan-Mar 2021 TOBS ran 1.0-2.2 °C colder than TAVG across four SNOTEL sites.",
+        "notes": "The `temp` type at daily and coarser intervals, alone: TOBS is a single instantaneous reading, and over Jan-Mar 2021 it ran 1.0-2.2 °C colder than TAVG across four SNOTEL sites, so it is never used to fill a missing TAVG.",
         "source": _AWDB_DATA_SOURCE,
     },
     "TOBS": {
@@ -124,7 +124,7 @@ VARIABLES: dict[str, dict] = {
         "units": "°F",
         "output_units": "°C",
         "description": "Instantaneous air temperature at observation time. Converted in-client to °C.",
-        "notes": "",
+        "notes": "The `temp` type at hourly intervals, where AWDB serves no TAVG. Ask for TOBS by name for the daily reading.",
         "source": _AWDB_DATA_SOURCE,
     },
     "TMAX": {
@@ -285,11 +285,13 @@ _AWDB_DURATION_TO_INTERVAL: dict[str, str] = {
 _TYPE_TO_ELEMENTS: dict[str, list[str]] = {
     "swe": ["WTEQ"],
     "snwd": ["SNWD"],
-    # TAVG leads deliberately. Consumers that flatten several elements of one
-    # type into a single series take the first non-null, so the daily mean
-    # wins over the instantaneous reading — which is what CDEC already does
-    # in practice, where only sensor 30 (TEMP AV) carries a daily series.
-    "temp": ["TAVG", "TOBS", "TMAX", "TMIN"],
+    # The mean over the interval only. TOBS (the reading at observation time)
+    # used to back it up, then TMAX and TMIN, and stations.load() takes the
+    # first non-null, so a day without TAVG got a midnight reading or that
+    # day's maximum instead: three statistics in one series. TOBS runs
+    # 1-2 °C colder than TAVG in winter. Sub-daily, see
+    # _SUB_DAILY_TYPE_TO_ELEMENTS.
+    "temp": ["TAVG"],
     "temp_max": ["TMAX"],
     "temp_min": ["TMIN"],
     # Increments only, the snow-adjusted one first. PREC is the running
@@ -306,11 +308,28 @@ _TYPE_TO_ELEMENTS: dict[str, list[str]] = {
 }
 
 
-def _resolve_variables_to_awdb(variables: list[str] | str | None) -> list[str]:
+#: Durations at which an AWDB series is a reading rather than a period's
+#: statistic.
+_SUB_DAILY_DURATIONS = frozenset({"HOURLY", "INSTANTANEOUS"})
+
+#: Types that map to different elements at sub-daily durations. AWDB serves
+#: no TAVG hourly; there the reading itself, TOBS, is the temperature.
+_SUB_DAILY_TYPE_TO_ELEMENTS: dict[str, list[str]] = {"temp": ["TOBS"]}
+
+
+def _resolve_variables_to_awdb(
+    variables: list[str] | str | None, duration: str = "DAILY"
+) -> list[str]:
     """Translate a variables list (native codes or types) to AWDB element codes.
 
-    ``None`` means the snow variables (DESIGN.md §3.4), not everything.
+    ``None`` means the snow variables (DESIGN.md §3.4), not everything. A
+    type resolves for *duration* (an AWDB duration name): ``temp`` is TAVG
+    at daily and coarser durations and TOBS hourly. A native code is passed
+    on as given.
     """
+    type_map = _TYPE_TO_ELEMENTS
+    if duration.upper() in _SUB_DAILY_DURATIONS:
+        type_map = {**_TYPE_TO_ELEMENTS, **_SUB_DAILY_TYPE_TO_ELEMENTS}
     if variables is None:
         return list(SNOW_ELEMENTS)
     elems: list[str] = []
@@ -325,8 +344,8 @@ def _resolve_variables_to_awdb(variables: list[str] | str | None) -> list[str]:
             if v not in seen:
                 elems.append(v)
                 seen.add(v)
-        elif v in _TYPE_TO_ELEMENTS:
-            for e in _TYPE_TO_ELEMENTS[v]:
+        elif v in type_map:
+            for e in type_map[v]:
                 if e not in seen:
                     elems.append(e)
                     seen.add(e)
@@ -995,7 +1014,6 @@ class AWDBClient:
         if not ids:
             return []
 
-        elements = _resolve_variables_to_awdb(variables)
         try:
             duration = _INTERVAL_TO_AWDB_DURATION[interval.lower()]
         except KeyError:
@@ -1003,6 +1021,7 @@ class AWDBClient:
                 f"Unsupported interval {interval!r} for AWDB — expected "
                 f"one of {sorted(_INTERVAL_TO_AWDB_DURATION)}."
             ) from None
+        elements = _resolve_variables_to_awdb(variables, duration)
         sub_daily = duration == "HOURLY"
         raw = self._get_data_awdb(ids, elements, duration, begin_date, end_date)
 
