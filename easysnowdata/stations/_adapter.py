@@ -516,12 +516,19 @@ def load(
         ================  ============================  ==========================
         ``swe``           WTEQ                          82 SNO ADJ, 3 SNOW WC
         ``snwd``          SNWD                          18 SNOW DP
-        ``temp``          TAVG, TOBS, TMAX, TMIN        4 TEMP, 30 TEMP AV
+        ``temp``          TAVG                          30 TEMP AV
         ``temp_max``      TMAX                          31 TEMP MX
         ``temp_min``      TMIN                          32 TEMP MN
         ``precip``        PRCPSA, PRCP                  45 PPT INC, 16 PPT TB
         ``precip_accum``  PREC                          2 RAIN
         ================  ============================  ==========================
+
+        That is the daily (and coarser) mapping. At ``interval="hourly"``
+        ``temp`` is the reading instead — AWDB TOBS, CDEC sensor 4 TEMP —
+        since neither network serves an hourly mean. A type is never
+        filled from a different statistic: a day without a daily mean has
+        no ``temp``, not a midnight reading or a maximum. Ask for a native
+        name (``"TOBS"``) to get that series under its own type.
 
         ``precip`` is always an amount per interval (a daily increment
         here), never a running total. ``precip_accum`` is the gauge's

@@ -112,7 +112,9 @@ them natively in inches / °F / mph.
 |---|---|---|
 | `WTEQ` | Snow Water Equivalent | cm (from inches) |
 | `SNWD` | Snow Depth | cm (from inches) |
-| `TOBS` / `TMAX` / `TMIN` | Air temperature | °C (from °F) |
+| `TAVG` | Daily mean air temperature (type `temp` at daily and coarser intervals) | °C (from °F) |
+| `TOBS` | Air temperature at observation time (type `temp` at hourly intervals only) | °C (from °F) |
+| `TMAX` / `TMIN` | Daily maximum / minimum (types `temp_max` / `temp_min`, never `temp`) | °C (from °F) |
 | `PRCPSA` / `PRCP` | Precipitation increment, snow-adjusted / raw (type `precip`, in that order) | mm (from inches) |
 | `PREC` | Precipitation accumulated since 1 October (type `precip_accum`, never merged into `precip`) | mm (from inches) |
 | `RHUM` | Relative humidity | % |
@@ -238,7 +240,7 @@ from easysnowdata.stations.clients.cdec.cdec_client import SENSORS, DATA_FLAGS, 
 The registry also covers the met suite at CCSS stations (all converted to
 metric in-client): precipitation 45/16 (`precip`, increments; in → mm)
 and 2 (`precip_accum`, the running gauge total; in → mm), air temperature
-4/30/31/32 (°F → °C), relative humidity 12, wind 9 (mph → km/h) / 10,
+4/30/31/32 (°F → °C; `temp` is 30 TEMP AV daily and 4 TEMP hourly, never both), relative humidity 12, wind 9 (mph → km/h) / 10,
 solar 103, and soil moisture 283/310/286/287.
 `get_data(variables=None)` defaults to the snow sensors.
 
