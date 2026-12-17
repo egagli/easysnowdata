@@ -29,6 +29,9 @@ from easysnowdata.stations.clients.awdb.awdb_client import (
 from easysnowdata.stations.clients.awdb.awdb_client import (
     DATA_FLAGS as AWDB_DATA_FLAGS,
 )
+from easysnowdata.stations.clients.awdb.awdb_client import (
+    VARIABLES as AWDB_VARIABLES,
+)
 from easysnowdata.stations.clients.cdec import CDECClient, CDECError
 from easysnowdata.stations.clients.cdec.cdec_client import (
     _normalise_cdec_date,
@@ -79,9 +82,11 @@ from easysnowdata.stations.clients.yukon.yukon_client import (
 
 def test_awdb_resolves_types_and_codes():
     assert _resolve_variables_to_awdb(["swe"]) == ["WTEQ"]
-    # TAVG leads: the daily mean wins over the instantaneous reading when a
-    # consumer flattens both into one `temp` series.
-    assert _resolve_variables_to_awdb(["temp"]) == ["TAVG", "TOBS", "TMAX", "TMIN"]
+    # `temp` is one statistic: the daily mean, never backed up by a reading
+    # (TOBS) or the day's extremes (TMAX, TMIN). Hourly it is the reading.
+    assert _resolve_variables_to_awdb(["temp"]) == ["TAVG"]
+    assert _resolve_variables_to_awdb(["temp"], "HOURLY") == ["TOBS"]
+    assert _resolve_variables_to_awdb(["TOBS"]) == ["TOBS"]  # named: as given
     assert _resolve_variables_to_awdb(None)  # all variables
 
 
@@ -217,6 +222,129 @@ def test_awdb_get_data_emits_metric_and_hourly_datetime():
     assert by_var["WTEQ"]["value"] == pytest.approx(25.4)
     assert by_var["WTEQ"]["units"] == "cm"
     assert by_var["TOBS"]["datetime"] == "2024-01-01 05:00"
+
+
+def test_awdb_precip_is_increments_only_and_the_running_total_has_its_own_type():
+    """PREC is the water-year running total, not a daily amount.
+
+    Coalesced into ``precip`` it filled each missing increment with the season
+    so far: 2788.92 mm on a single day at Paradise in WY2021.
+    """
+    assert _resolve_variables_to_awdb("precip") == ["PRCPSA", "PRCP"]
+    assert _resolve_variables_to_awdb("precip_accum") == ["PREC"]
+    assert AWDB_VARIABLES["PREC"]["type"] == "precip_accum"
+    assert AWDB_VARIABLES["PRCP"]["type"] == "precip"
+    assert AWDB_VARIABLES["PRCPSA"]["type"] == "precip"
+
+
+def test_cdec_temp_is_the_daily_mean_daily_and_the_reading_hourly():
+    assert _resolve_variables_to_cdec_sensors("temp") == [30]
+    assert _resolve_variables_to_cdec_sensors("temp", "D") == [30]
+    assert _resolve_variables_to_cdec_sensors("temp", "H") == [4]
+    assert _resolve_variables_to_cdec_sensors("temp", "E") == [4]
+    assert _resolve_variables_to_cdec_sensors("TEMP") == [4]  # named: as given
+
+
+def test_awdb_temp_never_falls_back_to_another_statistic():
+    """A day without TAVG has no `temp`, not TOBS or TMAX in its place."""
+    from easysnowdata.stations import _frames
+
+    client = _awdb_temps(("TOBS", 30.2), ("TMAX", 41.0))  # °F; no TAVG that day
+    records = client.get_data(station_ids=["679:WA:SNTL"], variables="temp")
+    assert records == []
+    hourly = client.get_data(
+        station_ids=["679:WA:SNTL"], variables="temp", interval="hourly"
+    )
+    assert [r["variable"] for r in hourly] == ["TOBS"]
+    ds = _frames.records_to_dataset(hourly, "awdb")
+    assert ds["temp"].attrs["native_variables"] == "TOBS"
+
+
+def _awdb_temps(*blocks):
+    """A client whose API answers the elements asked for, in °F."""
+    client = AWDBClient()
+
+    def fake_fetch(ids, elements, duration, begin, end):
+        return [
+            {
+                "stationTriplet": "679:WA:SNTL",
+                "data": [
+                    {
+                        "stationElement": {
+                            "elementCode": code,
+                            "durationName": duration,
+                            "storedUnitCode": "degF",
+                        },
+                        "values": [{"date": "2021-01-15", "value": value}],
+                    }
+                    for code, value in blocks
+                    if code in elements
+                ],
+            }
+        ]
+
+    client._get_data_awdb = fake_fetch
+    return client
+
+
+def test_cdec_and_databc_running_totals_are_not_precip():
+    from easysnowdata.stations.clients.cdec.cdec_client import SENSORS
+    from easysnowdata.stations.clients.databc.databc_client import (
+        _TYPE_TO_DATABC_VARS,
+    )
+    from easysnowdata.stations.clients.databc.databc_client import (
+        VARIABLES as DATABC_VARIABLES,
+    )
+
+    assert SENSORS[2]["type"] == "precip_accum"  # RAIN, accumulated
+    assert 2 not in _resolve_variables_to_cdec_sensors("precip")
+    assert _resolve_variables_to_cdec_sensors("precip_accum") == [2]
+    assert DATABC_VARIABLES["precip_cumul_mm"]["type"] == "precip_accum"
+    assert "precip" not in _TYPE_TO_DATABC_VARS
+
+
+def _awdb_precip_day(*blocks):
+    """A client whose API answers the elements asked for, in *blocks*' order."""
+    client = AWDBClient()
+
+    def fake_fetch(ids, elements, duration, begin, end):
+        return [
+            {
+                "stationTriplet": "679:WA:SNTL",
+                "data": [
+                    {
+                        "stationElement": {
+                            "elementCode": code,
+                            "durationName": "DAILY",
+                        },
+                        "values": [{"date": "2021-08-19", "value": value}],
+                    }
+                    for code, value in blocks
+                    if code in elements
+                ],
+            }
+        ]
+
+    client._get_data_awdb = fake_fetch
+    return client
+
+
+def test_awdb_emits_elements_in_the_order_of_preference_not_the_apis():
+    """The merge keeps the first non-null, so the order is the precedence."""
+    from easysnowdata.stations import _frames
+
+    # The API happens to answer PRCP before PRCPSA, and carries PREC too.
+    client = _awdb_precip_day(("PREC", 2788.92), ("PRCP", 1.0), ("PRCPSA", 2.0))
+    records = client.get_data(station_ids=["679:WA:SNTL"], variables="precip")
+    assert [r["variable"] for r in records] == ["PRCPSA", "PRCP"]
+
+    both = client.get_data(
+        station_ids=["679:WA:SNTL"], variables=["precip", "precip_accum"]
+    )
+    ds = _frames.records_to_dataset(both, "awdb")
+    assert ds["precip"].item() == pytest.approx(2.0)  # PRCPSA wins
+    assert ds["precip"].attrs["native_variables"] == "PRCP PRCPSA"
+    assert ds["precip_accum"].item() == pytest.approx(2788.92)
 
 
 def test_awdb_data_flags_importable_and_empty():

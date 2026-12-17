@@ -216,7 +216,7 @@ VARIABLES: dict[str, dict] = {
     },
     "precip_cumul_mm": {
         "name": "Precipitation Cumulative",
-        "type": "precip",
+        "type": "precip_accum",
         "units": "mm",
         "output_units": "mm",
         "source": "ASWS (PC.csv / PC_Archive.csv)",
@@ -321,7 +321,9 @@ _TYPE_TO_DATABC_VARS: dict[str, list[str]] = {
     "swe": ["swe_mm"],
     "snwd": ["snwd_cm"],
     "temp": ["air_temp_degc"],
-    "precip": ["precip_cumul_mm"],
+    # A cumulative gauge level, so `precip_accum`. ASWS publishes no
+    # per-interval series, so DataBC has no `precip`.
+    "precip_accum": ["precip_cumul_mm"],
     "baro": ["baro_press_hpa"],
     "wind_dir": ["wind_dir_deg"],
     "wind_spd": ["wind_spd_kmh"],
@@ -666,7 +668,7 @@ class DataBCClient:
                         "precip_cumul_mm",
                         self._get_asws_pc_data,
                         "precip_cumul_mm",
-                        "precip",
+                        "precip_accum",
                         "mm",
                         lambda x: x,
                         True,

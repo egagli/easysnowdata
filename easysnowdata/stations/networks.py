@@ -273,7 +273,10 @@ TYPES: dict[str, tuple[str, str]] = {
     "temp": ("°C", "air temperature"),
     "temp_max": ("°C", "maximum air temperature"),
     "temp_min": ("°C", "minimum air temperature"),
+    # An amount per interval. A running gauge total is `precip_accum`, never
+    # `precip`: mixing the two puts a season's total into a single day.
     "precip": ("mm", "precipitation"),
+    "precip_accum": ("mm", "accumulated precipitation"),
     "rh": ("%", "relative humidity"),
     "wind_spd": ("km/h", "wind speed"),
     "wind_gust": ("km/h", "wind gust speed"),

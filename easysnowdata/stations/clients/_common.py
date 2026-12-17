@@ -51,6 +51,13 @@ INTERVALS: frozenset[str] = frozenset(
 #: from ``precip``, a depth of *water*: they are not interconvertible, since
 #: 5 cm of new snow is roughly 5 mm of water rather than 50 mm. ``snwd`` is
 #: the snow already on the ground.
+#:
+#: ``precip`` is an amount *per interval* (a daily or hourly increment), so
+#: summing or resampling it is meaningful. ``precip_accum`` is a running gauge
+#: total (since the start of the water year, or since the gauge was last
+#: emptied) and must never be coalesced into ``precip``: where the increment
+#: is missing the running total would fill the gap with a season's worth of
+#: precipitation in one day.
 TYPES: frozenset[str] = frozenset(
     {
         "swe",
@@ -60,6 +67,7 @@ TYPES: frozenset[str] = frozenset(
         "temp_max",
         "temp_min",
         "precip",
+        "precip_accum",
         "rh",
         "wind_spd",
         "wind_gust",
