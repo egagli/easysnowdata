@@ -47,6 +47,7 @@ def test_variables_types_are_valid():
         "temp_max",
         "temp_min",
         "precip",
+        "precip_accum",
         "rh",
         "wind_spd",
         "wind_gust",

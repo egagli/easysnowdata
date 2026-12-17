@@ -147,11 +147,11 @@ VARIABLES: dict[str, dict] = {
     },
     "PREC": {
         "name": "Precipitation Accumulation",
-        "type": "precip",
+        "type": "precip_accum",
         "units": "in",
         "output_units": "mm",
-        "description": "Cumulative seasonal precipitation accumulation. Converted in-client to mm.",
-        "notes": "",
+        "description": "Precipitation accumulated since the start of the water year (1 October). Converted in-client to mm.",
+        "notes": "A running total, not a daily amount: type `precip_accum`, never merged into `precip`.",
         "source": _AWDB_DATA_SOURCE,
     },
     "PRCP": {
@@ -164,12 +164,12 @@ VARIABLES: dict[str, dict] = {
         "source": _AWDB_DATA_SOURCE,
     },
     "PRCPSA": {
-        "name": "Precipitation Accumulation (storm)",
+        "name": "Precipitation Increment - Snow-adjusted",
         "type": "precip",
         "units": "in",
         "output_units": "mm",
-        "description": "Storm-period precipitation accumulation. Converted in-client to mm.",
-        "notes": "",
+        "description": "Precipitation increment since the last observation, adjusted by NRCS for gauge undercatch during snowfall. Converted in-client to mm.",
+        "notes": "Preferred over PRCP for `precip`.",
         "source": _AWDB_DATA_SOURCE,
     },
     "RHUM": {
@@ -292,7 +292,12 @@ _TYPE_TO_ELEMENTS: dict[str, list[str]] = {
     "temp": ["TAVG", "TOBS", "TMAX", "TMIN"],
     "temp_max": ["TMAX"],
     "temp_min": ["TMIN"],
-    "precip": ["PREC", "PRCP", "PRCPSA"],
+    # Increments only, the snow-adjusted one first. PREC is the running
+    # water-year total and has its own type: coalesced into `precip` it would
+    # fill a missing day with the season so far (2788 mm in one day at
+    # Paradise, WY2021).
+    "precip": ["PRCPSA", "PRCP"],
+    "precip_accum": ["PREC"],
     "rh": ["RHUM"],
     "wind_spd": ["WSPDV"],
     "wind_gust": ["WSPDX"],
@@ -1001,10 +1006,21 @@ class AWDBClient:
         sub_daily = duration == "HOURLY"
         raw = self._get_data_awdb(ids, elements, duration, begin_date, end_date)
 
+        # Emit each station's elements in the order they were asked for, which
+        # for a standardized type is _TYPE_TO_ELEMENTS' order of preference.
+        # Consumers that merge several elements of one type keep the first
+        # non-null (stations.load() does), and the API's own block order is
+        # not the request's.
+        rank = {code: i for i, code in enumerate(elements)}
+
+        def _rank(block: dict) -> int:
+            code = str((block.get("stationElement") or {}).get("elementCode") or "")
+            return rank.get(code, len(rank))
+
         records: list[dict] = []
         for station_data in raw:
             triplet = station_data.get("stationTriplet", "")
-            for block in station_data.get("data", []):
+            for block in sorted(station_data.get("data", []), key=_rank):
                 elem_info = block.get("stationElement", {})
                 elem_code = str(elem_info.get("elementCode") or "")
                 dur_name = str(elem_info.get("durationName") or "DAILY").upper()

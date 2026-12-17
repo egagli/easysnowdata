@@ -140,7 +140,7 @@ SENSORS: dict[int, dict[str, str]] = {
     2: _sensor(
         "Precipitation, Accumulated",
         "RAIN",
-        "precip",
+        "precip_accum",
         "in",
         "mm",
         "precip_accum",
@@ -326,7 +326,9 @@ _SENSOR_CONVERSIONS: dict[int, Any] = {
 _TYPE_TO_SENSORS: dict[str, list[int]] = {
     "swe": [82, 3],
     "snwd": [18],
-    "precip": [2, 45, 16],
+    # Increments only. Sensor 2 is a running gauge total: its own type.
+    "precip": [45, 16],
+    "precip_accum": [2],
     "temp": [4, 30],
     "temp_max": [31],
     "temp_min": [32],
