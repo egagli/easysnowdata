@@ -1,6 +1,6 @@
 {
   "asf-search": {
-    "latest_version": "14.1.1",
+    "latest_version": "14.1.2",
     "url": "https://github.com/asfadmin/Discovery-asf_search/blob/master/CHANGELOG.md"
   },
   "dask": {
@@ -12,7 +12,7 @@
     "url": "https://github.com/nsidc/earthaccess/releases"
   },
   "earthengine-api": {
-    "latest_version": "1.7.56",
+    "latest_version": "1.7.57",
     "url": "https://pypi.org/project/earthengine-api/"
   },
   "geopandas": {
@@ -20,7 +20,7 @@
     "url": "https://pypi.org/project/geopandas/"
   },
   "icechunk": {
-    "latest_version": "2.4.2",
+    "latest_version": "2.5.0",
     "url": "https://github.com/earth-mover/icechunk/releases"
   },
   "odc-geo": {
