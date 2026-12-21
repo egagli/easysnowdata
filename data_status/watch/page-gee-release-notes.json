@@ -69,6 +69,12 @@
     "it lists releases by date and includes any new features, bug fixes, and significant",
     "performance improvements. You can also browse and filter release notes for all",
     "Google Cloud products in the Google Cloud console.",
+    "Added NASA/VIIRS/002/VJ110A1: VJ110A1.002: VIIRS/JPSS1 Snow Cover Daily L3 Global 375m SIN Grid",
+    "Added TIGER/2020/Tracts_DHC: TIGER: US Census Tracts 2020 DHC",
+    "Added TIGER/2026/BG: TIGER: US Census Block Groups (BG) 2026",
+    "Added TIGER/2026/Roads: TIGER: US Census Roads 2026",
+    "Added TIGER/2026/TABBLOCK20: TIGER: US Census Tabulation Blocks 2026",
+    "Added TIGER/2026/TRACT: TIGER: US Census Tracts 2026",
     "Added COPERNICUS/MARINE/GLOBAL_SEA_SURFACE/NRT_DAILY_V2: Multi Observation Global Ocean Sea Surface Salinity and Sea Surface Density : Daily, Near Real Time V2",
     "Added LARSE/GEDI/GEDI02_A_003: GEDI L2A Vector Canopy Top Height (Version 3)",
     "Added LARSE/GEDI/GEDI02_A_003_INDEX: GEDI L2A Table Index (Version 3)",
@@ -594,12 +600,6 @@
     "Added LARSE/GEDI/GEDI04_A_002: GEDI L4A Aboveground Biomass Density, Version 2.1",
     "Added LARSE/GEDI/GEDI04_A_002_INDEX: GEDI L4A table index",
     "Added LARSE/GEDI/GEDI04_A_002_MONTHLY: GEDI L4A Raster Aboveground Biomass Density, Version 2.1",
-    "Added ESA/WorldCover/v200: ESA WorldCover 10m v200",
-    "Added NASA/GSFC/MERRA/flx/2: MERRA-2 M2T1NXFLX: Surface Flux Diagnostics V5.12.4",
-    "Added NASA/GSFC/MERRA/lnd/2: MERRA-2 M2T1NXLND: Land Surface Diagnostics V5.12.4",
-    "Added NASA/GSFC/MERRA/rad/2: MERRA-2 M2T1NXRAD: Radiation Diagnostics V5.12.4",
-    "Added OREGONSTATE/PRISM/Norm91m: PRISM Long-Term Average Climate Dataset Norm91m",
-    "Added TIGER/2010/BG: TIGER: US Census Block Groups (BG) 2010",
-    "Added JAXA/ALOS/PALSAR-2/Level2_2/ScanSAR: PALSAR-2 ScanSAR Level 2.2"
+    "Added ESA/WorldCover/v200: ESA WorldCover 10m v200"
   ]
 }

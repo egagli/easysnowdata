@@ -1,18 +1,22 @@
 {
   "lines": [
     "Welcome to Pangeo Discourse",
+    "HTTP API for Statistics from Zarr stores?",
+    "Interest in setting up a mentorship partnership?",
+    "ScarCodec v7.2.3: Zero-dep C11 scientific codec for NetCDF-3/Zarr with 100% exact coastline NaN masks & O(1) time-series voxel extraction",
+    "Fall showcase close-out: Lightning talks! (December 16, 2026 at 4 PM ET / 21:00 UTC)",
+    "H5Jive – An open-source desktop viewer for HDF5 and NetCDF scientific data",
     "Which longitude should be used for BCO-DMO dataset 770638 at Cinder Cones?",
     "Icechunk 3 preview",
-    "Fall showcase close-out: Lightning talks! (December 16, 2026 at 4 PM ET / 21:00 UTC)",
     "Pangeo at AGU26",
     "Introducing EO-Tools a python EO toolbox focused on SAR",
+    "Tips for platform for teaching climate data analysis with python?",
     "From ARCO to AI-ready, comms-friendly datasets",
     "LinkedEarth Open House: Tools, Training, and the Future of Paleoclimate Research",
     "Pangeo Showcase: Lightning talks (December 16, 2026 at 4 PM EST / 21:00 UTC) - Sign up now!",
     "PyTurbo_SF: a Python package for structure function analysis in 1D, 2D and 3D (published in JOSS)",
     "Introducing tilearray: lazy, Dask-backed xarray arrays from WMS, WMTS, WCS and XYZ services",
     "STAC and Earth Systems datasets",
-    "HTTP API for Statistics from Zarr stores?",
     "Unpaid portfolio collaboration: AI engineering & AI safety evaluation on public water-utility data (Meridian AI, remote)",
     "ESIP Cloud Computing Cluster November 10th: Live-updating virtual datasets at dynamical.org",
     "Postdoctoral Scholar at Berkeley Lab in Berkeley, CA",
@@ -25,10 +29,6 @@
     "Earthaccess hackathon @ AGU 2026",
     "EOPF Explorer Webinar #3 – cloud-native Sentinel and Zarr workflows",
     "Postdoc and Graduate Research Assistant | Discrete Global Grid Systems (University of Florida)",
-    "Pyinterp 2026.11.0: fast interpolation and conservative regridding from xarray",
-    "Local CFL instability in a 2D explicit Navier-Stokes solver (from CFD to Oceanography)",
-    "Join us at the ESA EarthCODE 2026 Hackathon! (30th November - 4th December at ESA ESRIN)",
-    "Join the Global Dialogue on Digital Twins of the Ocean | DITTO Summit 2026 (Online, 28–29 October)",
-    "Ocean-plot: a small CLI for SST maps, wind vectors and point time series from NetCDF"
+    "Pyinterp 2026.11.0: fast interpolation and conservative regridding from xarray"
   ]
 }
