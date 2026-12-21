@@ -142,6 +142,100 @@ def test_databc_unsupported_interval_raises():
         client.get_data(station_ids=["1A01P"], interval="monthly")
 
 
+_WSS = "Yukon Government Department of Environment, Water Science and Stewardship"
+_ECCC = "Environment and Climate Change Canada"
+
+
+def _yukon_series(owner, variable="snwd_cm", interval="hourly"):
+    return {
+        "timeseries_id": "21",
+        "location_id": "43",
+        "variable": variable,
+        "aggregation": "instantaneous",
+        "interval": interval,
+        "owner": owner,
+    }
+
+
+def test_yukon_daily_records_carry_the_series_default_owner():
+    """measurementsDaily names no owner, so the series' default owner it is."""
+    rec = YukonClient()._build_record(
+        {"timeseries_id": "1651", "date": "2024-01-01", "value": "29"},
+        _yukon_series(_ECCC, interval="daily"),
+        "08AA-MET-00003",
+        want_daily=True,
+        include_flags=False,
+    )
+    assert rec["owner"] == _ECCC
+    assert "contributor" not in rec
+
+
+def test_yukon_sub_daily_records_carry_each_measurements_own_owner():
+    """Ownership is applied per measurement and can change within a series."""
+    row = {
+        "timeseries_id": "21",
+        "datetime": "2024-01-01T00:00:00Z",
+        "value_corrected": "44.9",
+        "owner": "Water Survey of Canada",
+        "contributor": _WSS,
+    }
+    rec = YukonClient()._build_record(
+        row, _yukon_series(_WSS), "09AA-M1", want_daily=False, include_flags=False
+    )
+    assert rec["owner"] == "Water Survey of Canada"  # the row's, not the default
+    assert rec["contributor"] == _WSS
+    del row["owner"], row["contributor"]
+    rec = YukonClient()._build_record(
+        row, _yukon_series(_WSS), "09AA-M1", want_daily=False, include_flags=False
+    )
+    assert rec["owner"] == _WSS  # falls back to the series' default
+    assert "contributor" not in rec
+
+
+def test_yukon_owners_become_a_per_station_coordinate():
+    from easysnowdata.stations import _frames
+
+    def rec(code, owner, value):
+        return {
+            "station_id": code,
+            "date": "2024-01-01",
+            "variable": "snwd_cm",
+            "type": "snwd",
+            "value": value,
+            "units": "cm",
+            "interval": "daily",
+            "owner": owner,
+        }
+
+    records = [rec("09AA-M1", _WSS, 40.0), rec("08AA-MET-00003", _ECCC, 29.0)]
+    ds = _frames.records_to_dataset(
+        records, "yukon", stations=["09AA-M1", "08AA-MET-00003", "09BA-M7"]
+    )
+    owners = dict(zip(ds["station"].values, ds["snwd_owner"].values, strict=True))
+    assert owners == {"09AA-M1": _WSS, "08AA-MET-00003": _ECCC, "09BA-M7": ""}
+    assert ds["snwd_owner"].dims == ("station",)
+    assert ds["snwd"].attrs["owners"] == f"{_ECCC}; {_WSS}"
+
+
+def test_networks_that_name_no_owner_get_no_owner_coordinate():
+    from easysnowdata.stations import _frames
+
+    records = [
+        {
+            "station_id": "679:WA:SNTL",
+            "date": "2024-01-01",
+            "variable": "WTEQ",
+            "type": "swe",
+            "value": 1.0,
+            "units": "cm",
+            "interval": "daily",
+        }
+    ]
+    ds = _frames.records_to_dataset(records, "awdb")
+    assert "swe_owner" not in ds.coords
+    assert "owners" not in ds["swe"].attrs
+
+
 def test_yukon_unsupported_interval_raises():
     client = YukonClient()
     with pytest.raises(YukonError, match="Unsupported interval"):
@@ -1245,14 +1339,14 @@ _YUKON_LOCATIONS = (
 )
 
 
-def _yukon_with(monkeypatch, timeseries_body):
+def _yukon_with(monkeypatch, timeseries_body, locations=_YUKON_LOCATIONS):
     client = YukonClient()
 
     def fake_get(endpoint, params=None):
         if endpoint == "timeseries":
             return timeseries_body
         if endpoint == "locations":
-            return _YUKON_LOCATIONS
+            return locations
         raise AssertionError(endpoint)
 
     monkeypatch.setattr(client, "_get", fake_get)
@@ -1295,6 +1389,42 @@ def test_yukon_snow_series_still_lists_the_station(monkeypatch):
     )
     ids = [s["station_id"] for s in client.get_all_stations()]
     assert ids == ["09AA-M1", "09AA-SC01"]
+
+
+@pytest.mark.parametrize(
+    "network",
+    ["Yukon Snow and Meteorological Monitoring Network", "Yukon Snow Survey Network"],
+)
+def test_yukon_snow_pillows_are_found_under_either_network_name(
+    monkeypatch, caplog, network
+):
+    """AquaCache renamed the pillows' network (seen 2026-12-21); both match.
+
+    Matching only the old name dropped all nine snow pillows silently.
+    """
+    client = _yukon_with(
+        monkeypatch,
+        "timeseries_id,location_id,parameter_name,aggregation_type,default_show\n"
+        "1,7,snow water equivalent,instantaneous,TRUE\n",
+        locations=_YUKON_LOCATIONS.replace("Yukon Snow Survey Network", network),
+    )
+    stations = client.get_automated_stations()
+    assert [(s["station_id"], s["station_type"]) for s in stations] == [
+        ("09AA-M1", "AWS")
+    ]
+    assert stations[0]["network"] == "Yukon Snow Survey Network"  # display name
+    assert "network names have probably changed" not in caplog.text
+
+
+def test_yukon_warns_when_no_snow_pillow_matches_a_known_network(monkeypatch, caplog):
+    client = _yukon_with(
+        monkeypatch,
+        "timeseries_id,location_id,parameter_name,aggregation_type,default_show\n"
+        "1,7,snow water equivalent,instantaneous,TRUE\n",
+        locations=_YUKON_LOCATIONS.replace("Yukon Snow Survey Network", "Renamed"),
+    )
+    assert client.get_automated_stations() == []
+    assert "network names have probably changed" in caplog.text
 
 
 def test_yukon_failed_timeseries_request_raises(monkeypatch):
