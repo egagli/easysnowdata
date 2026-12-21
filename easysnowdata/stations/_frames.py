@@ -264,6 +264,7 @@ def records_to_dataset(
     )
     data_vars: dict[str, Any] = {}
     var_attrs: dict[str, dict[str, Any]] = {}
+    owner_coords: dict[str, Any] = {}
     times = pd.DatetimeIndex(sorted(tidy_df["time"].dropna().unique()), name="time")
     for type_name, group_df in tidy_df.groupby("type", sort=True):
         group_df, units = _harmonize_units(group_df, str(type_name))
@@ -287,6 +288,16 @@ def records_to_dataset(
             "native_variables": " ".join(natives),
             "interval": " ".join(intervals),
         }
+        # Whose data each station's values are, where the network says so
+        # (Yukon's AquaCache serves ECCC, Water Survey of Canada and other
+        # agencies' series beside its own). Credit follows the owner, so it
+        # rides along per station rather than one credit per network.
+        owners = _owners_by_station(group_df, codes)
+        if owners is not None:
+            owner_coords[f"{type_name}_owner"] = ("station", owners)
+            var_attrs[str(type_name)]["owners"] = "; ".join(
+                sorted({o for joined in owners for o in joined.split("; ") if o})
+            )
 
     ds = xr.Dataset(
         data_vars,
@@ -294,10 +305,31 @@ def records_to_dataset(
     )
     for name, attrs in var_attrs.items():
         ds[name].attrs.update(attrs)
+    if owner_coords:
+        ds = ds.assign_coords(owner_coords)
     ds = _attach_metadata(ds, metadata, by_network)
     if ds.sizes.get("time", 0):
         ds = wateryear.add_water_year_coords(ds, hemisphere)
     return ds
+
+
+def _owners_by_station(group_df: pd.DataFrame, codes: list[str]) -> Any:
+    """Each station's data owners for one type, ``"; "``-joined; None if unknown.
+
+    ``None`` when no record of the type names an owner, so networks that do
+    not report one get no coordinate at all rather than an empty one.
+    """
+    if "owner" not in group_df.columns:
+        return None
+    named_df = group_df[group_df["owner"].fillna("").astype(str).str.strip() != ""]
+    if named_df.empty:
+        return None
+    by_code = (
+        named_df.groupby("code")["owner"]
+        .agg(lambda s: "; ".join(sorted({str(o).strip() for o in s})))
+        .to_dict()
+    )
+    return np.array([by_code.get(code, "") for code in codes], dtype="str")
 
 
 def _attach_metadata(

@@ -77,6 +77,19 @@ Source quirks handled here (all verified against the live API)
   (``day_timezone``, UTC-07 for Yukon sites), not an instantaneous
   snapshot — verified by reconstructing 2024-03-01 for timeseries 20 from
   ``/timeseries/measurements``.
+- **Who owns a value is per measurement, not per database.** AquaCache
+  also serves ECCC climate data, Water Survey of Canada data (air
+  temperature included), wildfire and avalanche agencies' stations and
+  more, and ownership can change through a series' life (Ghislain de
+  Laplante, AquaCache's developer, 2026-10-27). ``/timeseries/measurements``
+  returns ``owner`` and ``contributor`` on every row;
+  ``/timeseries/measurementsDaily`` returns neither (checked in v1 and v2,
+  csv and json, 2026-12-21), so a daily record's ``owner`` is the series'
+  ``default_owner`` from ``/timeseries``. ``/snow-survey/data`` has no owner
+  either; its courses are the Yukon Snow Survey Network's, so survey records
+  carry that network's operator. Credit each record's ``owner``: the
+  Government of Yukon credit and the Open Government Licence – Yukon cover
+  only what Yukon owns.
 - ``/timeseries`` may hold several series of the same parameter at one
   location distinguished only by ``aggregation_type`` (ECCC daily air
   temperature exists as minimum, maximum and ``(min+max)/2``).  Records
@@ -129,7 +142,14 @@ _DEFAULT_RETRIES = 3
 _DEFAULT_BACKOFF = 4
 
 #: Network names as they appear in the ``/locations`` ``networks`` array.
+#: The survey's public name, used as each station's ``network``.
 SNOW_SURVEY_NETWORK = "Yukon Snow Survey Network"
+#: What AquaCache's ``/locations`` now calls the network the snow pillows
+#: and courses belong to (seen 2026-12-21; it was SNOW_SURVEY_NETWORK).
+SNOW_MONITORING_NETWORK = "Yukon Snow and Meteorological Monitoring Network"
+#: AquaCache network names that mean the Yukon snow network, old and new.
+#: Matching only the old name silently dropped every snow pillow station.
+SNOW_NETWORKS = frozenset({SNOW_MONITORING_NETWORK, SNOW_SURVEY_NETWORK})
 ECCC_NETWORK = "ECCC Meteorology Network"
 
 #: ``location_type`` used by AquaCache for manual snow courses.
@@ -1142,7 +1162,7 @@ class YukonClient:
         wanted_nets = (
             set(_coerce_list(networks))
             if networks is not None
-            else {SNOW_SURVEY_NETWORK, ECCC_NETWORK}
+            else {*SNOW_NETWORKS, ECCC_NETWORK}
         )
 
         catalogue = self.get_timeseries()
@@ -1209,6 +1229,16 @@ class YukonClient:
                     "variables": sorted({s["variable"] for s in all_series}),
                     "series": sorted(all_series, key=lambda s: s["timeseries_id"]),
                 }
+            )
+
+        if networks is None and not any(s["station_type"] == "AWS" for s in stations):
+            # The pillows always exist; none qualifying means AquaCache
+            # renamed or regrouped their network again (SNOW_NETWORKS).
+            logger.warning(
+                "No Yukon snow-pillow station matched networks %s; AquaCache's "
+                "network names have probably changed. Only ECCC stations are "
+                "returned.",
+                sorted(SNOW_NETWORKS),
             )
 
         if active_only:
@@ -1400,6 +1430,9 @@ class YukonClient:
                 # for snow depth.
                 "units": var_info["output_units"],
                 "interval": "periodic",
+                # /snow-survey/data names no owner; these are the Yukon
+                # Snow Survey Network's own courses.
+                "owner": _OPERATORS["SC"],
             }
             if include_flags:
                 rec["flag"] = (row.get("flag") or "").strip()
@@ -1593,6 +1626,8 @@ class YukonClient:
                     "interval": "daily",
                     "aggregation": "instantaneous",
                     "timeseries_id": "20",
+                    "owner": "Yukon Government Department of Environment, "
+                             "Water Science and Stewardship",
                     # "flag": "" (only present when include_flags=True)
                 }
 
@@ -1600,7 +1635,16 @@ class YukonClient:
             disambiguate locations holding several series of the same
             parameter (ECCC daily air temperature exists as minimum,
             maximum and mean).  Sub-daily records additionally carry
-            ``datetime``.
+            ``datetime`` and, where the API names one, ``contributor``.
+
+            ``owner`` is whose data the value is, and whom to credit:
+            AquaCache serves data from ECCC, the Water Survey of Canada,
+            wildfire and avalanche agencies and others alongside the
+            Government of Yukon's own. Sub-daily records take it from the
+            measurement itself (ownership can change within a series);
+            daily records from the series' default owner, because the
+            daily endpoint does not report one; snow-survey records name
+            the Yukon Snow Survey Network's operator.
 
         Notes
         -----
@@ -1802,9 +1846,17 @@ class YukonClient:
             "interval": "daily" if want_daily else series["interval"],
             "aggregation": series["aggregation"],
             "timeseries_id": str(series["timeseries_id"]),
+            # Ownership is applied per measurement and can change through a
+            # series' life. Sub-daily rows say whose each value is; daily
+            # rows do not, so they get the series' default owner.
+            "owner": series.get("owner") or "",
         }
         if not want_daily:
             rec["datetime"] = timestamp
+            rec["owner"] = (row.get("owner") or "").strip() or rec["owner"]
+            contributor = (row.get("contributor") or "").strip()
+            if contributor:
+                rec["contributor"] = contributor
         if include_flags:
             rec["flag"] = self._row_flag(row, want_daily)
         return rec
