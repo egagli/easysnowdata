@@ -825,6 +825,35 @@ visibility column made every series read as hidden, and the client
 returned the 92 courses alone. `YukonClient(allow_partial=True)` logs a
 warning and returns the half that loaded.
 
+AquaCache now files the pillows and courses under the network "Yukon Snow
+and Meteorological Monitoring Network" (seen 2026-12-21; it was "Yukon Snow
+Survey Network"). `SNOW_NETWORKS` holds both names and the default network
+filter matches either; matching only the old one silently dropped all nine
+pillows (egagli/easysnowdata#118). If no pillow matches, a warning says the
+network names have probably changed again.
+
+### Data ownership: credit the record's `owner`
+
+AquaCache is a hub. Beside the Government of Yukon's own data it serves
+ECCC climate data, Water Survey of Canada data (air temperature included),
+wildfire and avalanche agencies' stations and more, and ownership is
+applied per measurement, so it can change through a series' life (Ghislain
+de Laplante, AquaCache's developer, 2026-10-27). Every record carries
+`owner`:
+
+| Record | `owner` comes from |
+|---|---|
+| sub-daily (`/timeseries/measurements`) | the measurement's own `owner`; `contributor` too when given |
+| daily (`/timeseries/measurementsDaily`) | the series' `default_owner` from `/timeseries`; the daily endpoint returns no owner (v1 and v2, csv and json, checked 2026-12-21) |
+| snow survey (`/snow-survey/data`) | the Yukon Snow Survey Network's operator; the endpoint names no owner |
+
+`stations.load()` carries it to the Dataset as a per-station
+`<type>_owner` coordinate (`snwd_owner`, …) and an `owners` attribute on
+each variable. The catalog's Government of Yukon credit and the Open
+Government Licence – Yukon cover only what Yukon owns. Of the snow series,
+SWE is all the Water Science and Stewardship Branch's; snow depth is split
+between that branch (the pillows) and ECCC (the eight `YKEC` stations).
+
 ### Key data variables
 
 ```python
