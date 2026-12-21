@@ -25,8 +25,8 @@ from easysnowdata.stations.clients.yukon.yukon_client import (
     GRADE_FLAGS,
     NETWORK_CODES,
     QUALIFIER_FLAGS,
+    SNOW_MONITORING_NETWORK,
     SNOW_SURVEY_FLAGS,
-    SNOW_SURVEY_NETWORK,
     SNOW_VARIABLES,
     VARIABLES,
     _parse_csv,
@@ -297,10 +297,10 @@ def test_get_locations_filter_by_type(client):
 
 
 def test_get_locations_filter_by_network(client):
-    stations = client.get_locations(networks=SNOW_SURVEY_NETWORK)
+    stations = client.get_locations(networks=SNOW_MONITORING_NETWORK)
     assert len(stations) > 80
     for loc in stations:
-        assert SNOW_SURVEY_NETWORK in loc["networks"]
+        assert SNOW_MONITORING_NETWORK in loc["networks"]
 
 
 def test_get_locations_networks_are_parsed_lists(client):
@@ -793,3 +793,30 @@ def test_yukon_error_on_bad_endpoint(client):
 
 def test_yukon_error_is_exception():
     assert issubclass(YukonError, Exception)
+
+
+@pytest.mark.live
+def test_live_records_name_their_owner():
+    """AquaCache mirrors ECCC climate stations; their data are ECCC's.
+
+    Otter Falls (08AA-MET-00003) is an ECCC snow-depth station, Tagish
+    (09AA-M1) a Water Science and Stewardship Branch pillow.
+    """
+    client = YukonClient()
+    daily = client.get_data(
+        station_ids=["08AA-MET-00003", "09AA-M1"],
+        variables=["snwd"],
+        begin_date="2024-01-01",
+        end_date="2024-01-03",
+    )
+    owners = {r["station_id"]: r["owner"] for r in daily}
+    assert owners["08AA-MET-00003"] == "Environment and Climate Change Canada"
+    assert "Water Science and Stewardship" in owners["09AA-M1"]
+    hourly = client.get_data(
+        station_ids=["09AA-M1"],
+        variables=["snwd"],
+        begin_date="2024-01-01",
+        end_date="2024-01-01",
+        interval="hourly",
+    )
+    assert hourly and all(r["owner"] for r in hourly)
