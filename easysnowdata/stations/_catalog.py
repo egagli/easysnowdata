@@ -278,7 +278,11 @@ YUKON_PRODUCT = Product(
         "meteorological stations mirrored into the same database, served by "
         "the Yukon Water Data API. Station ids are AquaCache location codes "
         "(09AA-M1). A few courses the survey operates sit in northern BC and "
-        "Alaska."
+        "Alaska. AquaCache also integrates other agencies' data (ECCC, the "
+        "Water Survey of Canada, wildfire and avalanche services, …), and "
+        "ownership is per measurement: every record carries an `owner`, and "
+        "stations.load() puts it on the Dataset as a per-station "
+        "`<variable>_owner` coordinate. Credit that owner."
     ),
     sources=(
         Source(
@@ -297,14 +301,23 @@ YUKON_PRODUCT = Product(
         ),
     ),
     variables=variables_for("yukon"),
+    # For the Government of Yukon's own data: the snow pillows, snow courses
+    # and the rest of the Water Science and Stewardship Branch's network.
+    # Other owners' data served through AquaCache are theirs to credit, on
+    # their terms (Ghislain de Laplante, AquaCache, 2026-10-27).
     citation=(
         "Government of Yukon, Department of Environment, Water Science and "
         "Stewardship Branch. Yukon Water Data (AquaCache) API v2, "
         "https://service.yukon.ca/water-data/api/v2/; Yukon Snow Survey "
         "Network. Contains information licensed under the Open Government "
-        "Licence – Yukon."
+        "Licence – Yukon. Data owned by another agency (the record's `owner`, "
+        "e.g. Environment and Climate Change Canada) are that agency's: "
+        "credit it as the owner, via Yukon Water Data (AquaCache)."
     ),
-    license="Open Government Licence – Yukon",
+    license=(
+        "Open Government Licence – Yukon for Government of Yukon data; other "
+        "owners' data (see each record's owner) are under their owners' terms"
+    ),
     loader=_LOADER,
     examples=("stations/plot_yukon_stations.py", "stations/plot_all_networks.py"),
     references=(
