@@ -139,6 +139,11 @@ class TestRegistry:
 class TestSummary:
     def test_summary_line_contents(self, clean_env, monkeypatch):
         monkeypatch.setenv("EARTHDATA_TOKEN", "abc")
+        # The line's format on a local machine, wherever the test runs: some
+        # GitHub-hosted runners are EC2 instances, and their DMI files made
+        # region detection report "AWS (region unknown)". Detection itself
+        # is covered in test_config.py.
+        monkeypatch.setattr(config, "region", lambda *a, **k: config.Region())
         line = auth.summary_line()
         assert line.startswith(f"easysnowdata {easysnowdata.__version__}")
         assert "NASA Earthdata ✓ (EARTHDATA_TOKEN)" in line
