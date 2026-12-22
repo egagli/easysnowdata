@@ -140,7 +140,7 @@ SENSORS: dict[int, dict[str, str]] = {
     2: _sensor(
         "Precipitation, Accumulated",
         "RAIN",
-        "precip",
+        "precip_accum",
         "in",
         "mm",
         "precip_accum",
@@ -296,6 +296,18 @@ SNOW_SENSORS: tuple[int, ...] = (3, 18, 82)
 # In-client metric conversions keyed by sensor number
 # (transform, emitted unit).  Sensors not listed pass through unchanged
 # with their registry output_units (already metric).
+#: Plausibility bound for SWE and snow depth after conversion, cm (DESIGN.md
+#: §3.6: 0–15 m), applied to the hourly and event series only.  Those, from
+#: CDEC's wireless sensor networks, carry values far outside it (−799 899 cm
+#: at G01, 21 049 cm at DPK, 5 894 cm at HEM; checked 2026-11-05).  CDEC's
+#: daily series is returned as published: its small negative readings
+#: (sensor noise around zero, e.g. −7.6 cm depth at ADM, −18.7 cm SWE at
+#: FLV) are part of archives built from it, and nulling them in 0.3.7 made
+#: every refresh of those stations look like lost data.
+_SNOW_MAX_CM = 1500.0
+_SNOW_SENSORS_CM = frozenset({3, 18, 82})
+_BOUNDED_DURATIONS = frozenset({"H", "E"})
+
 _SENSOR_CONVERSIONS: dict[int, Any] = {
     3: lambda v: v * 2.54,  # in → cm
     18: lambda v: v * 2.54,
@@ -314,8 +326,13 @@ _SENSOR_CONVERSIONS: dict[int, Any] = {
 _TYPE_TO_SENSORS: dict[str, list[int]] = {
     "swe": [82, 3],
     "snwd": [18],
-    "precip": [2, 45, 16],
-    "temp": [4, 30],
+    # Increments only. Sensor 2 is a running gauge total: its own type.
+    "precip": [45, 16],
+    "precip_accum": [2],
+    # The mean over the interval: 30 TEMP AV, a daily series. Sub-daily, the
+    # reading (sensor 4) instead; see _SUB_DAILY_TYPE_TO_SENSORS. Never both:
+    # a merge would put readings and means in one series.
+    "temp": [30],
     "temp_max": [31],
     "temp_min": [32],
     "rh": [12],
@@ -365,10 +382,24 @@ _INTERVAL_TO_CDEC_DURATION: dict[str, str] = {
 }
 
 
+#: Types that map to different sensors at sub-daily durations (H, E): there
+#: the air temperature is sensor 4's reading, not sensor 30's daily mean.
+_SUB_DAILY_TYPE_TO_SENSORS: dict[str, list[int]] = {"temp": [4]}
+
+
 def _resolve_variables_to_cdec_sensors(
     variables: list[str] | str | None,
+    duration: str = "D",
 ) -> list[int]:
-    """Translate a variables list (short names or types) to sensor numbers."""
+    """Translate a variables list (short names or types) to sensor numbers.
+
+    A type resolves for *duration* (a CDEC duration code): ``temp`` is
+    sensor 30 (TEMP AV) daily and monthly, sensor 4 (TEMP) hourly and by
+    event. A sensor named directly is passed on as given.
+    """
+    type_map = _TYPE_TO_SENSORS
+    if duration.upper() in ("H", "E"):
+        type_map = {**_TYPE_TO_SENSORS, **_SUB_DAILY_TYPE_TO_SENSORS}
     if variables is None:
         return list(SNOW_SENSORS)
     sensors: list[int] = []
@@ -380,8 +411,8 @@ def _resolve_variables_to_cdec_sensors(
     short_name_to_num = {v["short_name"]: k for k, v in SENSORS.items()}
     name_to_num = {v["name"]: k for k, v in SENSORS.items()}
     for v in var_list:
-        if v in _TYPE_TO_SENSORS:
-            for snum in _TYPE_TO_SENSORS[v]:
+        if v in type_map:
+            for snum in type_map[v]:
                 if snum not in seen:
                     sensors.append(snum)
                     seen.add(snum)
@@ -576,8 +607,19 @@ class CDECClient:
         list[dict]
             One dict per unique station with keys from staSearch plus:
             ``sensors`` (sorted list of found sensor numbers),
-            ``has_daily_swe``, ``has_daily_snwd``,
+            ``sensor_durations`` (``{sensor: ["D", "H", …]}``, the CDEC
+            duration codes each sensor is recorded at, or ``None`` when the
+            duration searches failed), ``has_daily_swe``, ``has_daily_snwd``,
             ``is_snow_course``, ``is_snow_pillow``, ``station_url``.
+
+            ``has_daily_swe`` / ``has_daily_snwd`` are True only for a
+            daily (``D``) SWE (3, 82) or depth (18) sensor.  The plain
+            sensor search lists every station with the sensor at any
+            duration, so most of its ~560 snow stations are monthly snow
+            courses: in November 2026, 145 had a daily snow sensor, ~340
+            only monthly ones and 74 only hourly or event ones.  If a
+            duration search fails, the flags fall back to sensor presence
+            (over-advertising, never hiding a daily station) with a warning.
         """
         all_by_id: dict[str, dict] = {}
 
@@ -611,6 +653,44 @@ class CDECClient:
                     all_by_id[sid]["is_snow_pillow"] = False
                 all_by_id[sid]["sensors"].add(sensor_num)
 
+        # Which durations each sensor is recorded at: the station search
+        # takes a duration filter (dur=D/H/E/M), one request each.
+        durations: dict[str, dict[int, set[str]]] | None = {}
+        for sensor_num in sensors:
+            for dur in _CDEC_DURATION_TO_INTERVAL:
+                params = {
+                    "sensor_chk": "on",
+                    "sensor": str(sensor_num),
+                    "dur_chk": "on",
+                    "dur": dur,
+                    "elev1": "-5",
+                    "elev2": "99000",
+                    "numRecord": "2000",
+                    "submit_btn": "Search",
+                }
+                if active_only:
+                    params["active"] = "Y"
+                try:
+                    html = self._get_html(
+                        f"{BASE_URL}/dynamicapp/staSearch", params=params
+                    )
+                except CDECError as exc:
+                    logger.warning(
+                        "Duration search (sensor %d, %s) failed: %s — daily "
+                        "flags fall back to sensor presence",
+                        sensor_num,
+                        dur,
+                        exc,
+                    )
+                    durations = None
+                    break
+                for row in _parse_station_search_html(html):
+                    durations.setdefault(row["station_id"], {}).setdefault(
+                        sensor_num, set()
+                    ).add(dur)
+            if durations is None:
+                break
+
         # Mark snow courses and snow pillows from official lists
         try:
             for course in self.get_snow_courses():
@@ -641,8 +721,15 @@ class CDECClient:
         for sid, sta in all_by_id.items():
             sset = sta.get("sensors", set())
             sta["sensors"] = sorted(sset)
-            sta["has_daily_swe"] = bool({3, 82} & sset)
-            sta["has_daily_snwd"] = bool({18} & sset)
+            if durations is None:
+                sta["sensor_durations"] = None
+                sta["has_daily_swe"] = bool({3, 82} & sset)
+                sta["has_daily_snwd"] = bool({18} & sset)
+            else:
+                sd = durations.get(sid, {})
+                sta["sensor_durations"] = {s: sorted(d) for s, d in sorted(sd.items())}
+                sta["has_daily_swe"] = any("D" in sd.get(s, ()) for s in (3, 82))
+                sta["has_daily_snwd"] = "D" in sd.get(18, ())
             sta.setdefault(
                 "station_url",
                 f"{BASE_URL}/dynamicapp/staMeta?station_id={sid}",
@@ -762,6 +849,7 @@ class CDECClient:
         # Batch by station to keep URL lengths reasonable.
         batch_size = 20
         results_by_id: dict[str, dict] = {}
+        bounded = str(duration).upper() in _BOUNDED_DURATIONS
 
         for i in range(0, len(station_ids), batch_size):
             batch = station_ids[i : i + batch_size]
@@ -803,6 +891,13 @@ class CDECClient:
                             value = round(transform(fv), 3)
                         else:
                             value = fv
+                        if (
+                            value is not None
+                            and bounded
+                            and sensor_num in _SNOW_SENSORS_CM
+                            and not 0.0 <= value <= _SNOW_MAX_CM
+                        ):
+                            value = None
                     except (TypeError, ValueError):
                         value = None
 
@@ -943,8 +1038,6 @@ class CDECClient:
         if not ids:
             return []
 
-        # Resolve variables → sensor numbers
-        sensors = _resolve_variables_to_cdec_sensors(variables)
         try:
             cdec_duration = _INTERVAL_TO_CDEC_DURATION[interval.lower()]
         except KeyError:
@@ -952,6 +1045,8 @@ class CDECClient:
                 f"Unsupported interval {interval!r} for CDEC — expected "
                 f"one of {sorted(_INTERVAL_TO_CDEC_DURATION)}."
             ) from None
+        # Resolve variables → sensor numbers, for this duration
+        sensors = _resolve_variables_to_cdec_sensors(variables, cdec_duration)
         # Sub-daily durations keep their timestamps; records get a
         # 'datetime' key and SWE priority resolves per timestamp, not per
         # calendar date (which used to collapse hourly data silently).
@@ -1049,8 +1144,25 @@ class CDECClient:
         url: str,
         params: dict[str, str] | None = None,
     ) -> Any:
-        resp = self._request("GET", url, params=params)
-        return resp.json()
+        # A long full-record response sometimes arrives cut off (a 62 MB
+        # body ending mid-object, 2026-11-06).  Retry once, then raise
+        # CDECError like any other failed request.
+        for attempt in (1, 2):
+            resp = self._request("GET", url, params=params)
+            try:
+                return resp.json()
+            except ValueError as exc:
+                if attempt == 2:
+                    raise CDECError(
+                        f"Unreadable JSON from {url} "
+                        f"({len(resp.content):,} bytes): {exc}"
+                    ) from exc
+                logger.warning(
+                    "Unreadable JSON from %s (%d bytes); retrying once: %s",
+                    url,
+                    len(resp.content),
+                    exc,
+                )
 
     def _request(
         self,

@@ -9,10 +9,13 @@ station identifier in that network. Two spellings matter:
     ``"679_WA_SNTL"``. Unique across all networks.
 ``station_id``
     What the network's own API calls the station, e.g. the AWDB triplet
-    ``"679:WA:SNTL"``. AWDB swaps ``:`` for ``_``; Alberta, SLF, SNIH and
-    CEAZA codes add a prefix (``"ARB-05BB803"``, ``"SLF-IMIS-WFJ2"``,
-    ``"SNIH-12817"``, ``"CEAZA-HDC"``), as global_snow_networks names them;
-    for the rest the code *is* the station id.
+    ``"679:WA:SNTL"``. AWDB swaps ``:`` for ``_``; Alberta, SLF, SNIH, CEAZA
+    and FMI codes add a prefix (``"ARB-05BB803"``, ``"SLF-IMIS-WFJ2"``,
+    ``"SNIH-12817"``, ``"CEAZA-HDC"``, ``"FMI-101932"``), as
+    global_snow_networks names them; for the rest the code *is* the station
+    id. USGS ids already carry their agency (``"USGS-390012106455401"``, the
+    Water Data API's ``monitoring_location_id``), so for USGS too the code is
+    the id.
 
 :func:`split_by_network` turns a mix of codes, station ids and inventory rows
 into ``{network_id: [station_id, …]}``, which is what :func:`easysnowdata.stations.load`
@@ -208,6 +211,33 @@ NETWORKS: dict[str, Network] = {
         code_pattern=r"^CEAZA-",
         code_prefix="CEAZA-",
     ),
+    "fmi": Network(
+        id="fmi",
+        title="FMI weather, climate and precipitation stations (Finland)",
+        client="FMIClient",
+        requires=(),
+        extent="Finland",
+        data_provider="Finnish Meteorological Institute open data",
+        api_url="https://opendata.fmi.fi/wfs",
+        id_key="station_id",
+        # "FMI-101932": the fmisid, prefixed
+        code_pattern=r"^FMI-",
+        code_prefix="FMI-",
+    ),
+    "usgs": Network(
+        id="usgs",
+        title="USGS snow and meteorological stations (Water Data APIs)",
+        client="USGSClient",
+        # The optional `usgs` provider's key only lifts rate limits
+        requires=(),
+        extent="United States (mostly the Colorado headwaters)",
+        data_provider="U.S. Geological Survey Water Data APIs",
+        api_url="https://api.waterdata.usgs.gov/ogcapi/v1",
+        id_key="station_id",
+        # "USGS-390012106455401": the API's monitoring_location_id, which
+        # carries the agency prefix itself
+        code_pattern=r"^USGS-\d+$",
+    ),
 }
 
 #: SLF dataset → the code segment global_snow_networks gives it.
@@ -243,7 +273,10 @@ TYPES: dict[str, tuple[str, str]] = {
     "temp": ("°C", "air temperature"),
     "temp_max": ("°C", "maximum air temperature"),
     "temp_min": ("°C", "minimum air temperature"),
+    # An amount per interval. A running gauge total is `precip_accum`, never
+    # `precip`: mixing the two puts a season's total into a single day.
     "precip": ("mm", "precipitation"),
+    "precip_accum": ("mm", "accumulated precipitation"),
     "rh": ("%", "relative humidity"),
     "wind_spd": ("km/h", "wind speed"),
     "wind_gust": ("km/h", "wind gust speed"),

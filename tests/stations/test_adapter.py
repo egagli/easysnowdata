@@ -56,15 +56,20 @@ def test_only_nve_needs_a_credential():
         "slf": (),
         "snih": (),
         "ceaza": (),
+        "fmi": (),
+        # The optional `usgs` key only lifts rate limits; nothing requires it
+        "usgs": (),
     }
     assert networks.get("nve").requires == ("nve",)
 
 
 def test_catalog_variables_come_from_the_client_registry():
-    # swe and snwd everywhere; only the richer networks carry wind and temp
-    for product_id in esd.stations.PRODUCT_IDS.values():
+    # swe and snwd everywhere but FMI, which publishes depth only; only the
+    # richer networks carry wind and temp
+    for network, product_id in esd.stations.PRODUCT_IDS.items():
         names = {v.name for v in catalog.get(product_id).variables}
-        assert {"swe", "snwd"} <= names
+        assert ({"snwd"} if network == "fmi" else {"swe", "snwd"}) <= names
+    assert "swe" not in {v.name for v in catalog.get("fmi-stations").variables}
     assert {"swe", "snwd"} == {v.name for v in catalog.get("nve-stations").variables}
     assert "wind_spd" in {v.name for v in catalog.get("awdb-stations").variables}
     # units follow DESIGN.md §3.5
@@ -579,3 +584,61 @@ def test_the_other_four_networks_need_no_provider(network, monkeypatch):
     product = catalog.get(esd.stations.PRODUCT_IDS[network])
     assert ensure_source(product, resolve_source(product, network)) == {}
     esd.auth.reset()
+
+
+@pytest.mark.live
+def test_live_paradise_daily_precip_is_increments_not_the_water_year_total():
+    """Regression: ``precip`` once coalesced PREC, the water-year running total.
+
+    Paradise WY2021 then showed 2788.92 mm on 2021-08-19, the season so far,
+    wherever the daily increment was missing. The snow-adjusted increment
+    PRCPSA peaks at 104.14 mm that year, which is what 0.0.24 returned too.
+    """
+    ds = esd.stations.load(
+        [PARADISE_CODE], variables=["precip"], time="2020-10-01/2021-09-30"
+    )
+    precip = ds["precip"]
+    assert "PREC" not in precip.attrs["native_variables"].split()
+    assert float(precip.max()) == pytest.approx(104.14, abs=5)
+    assert int((precip > 500).sum()) == 0
+    assert "precip_accum" not in ds.data_vars
+
+
+def test_the_load_docstring_table_matches_the_client_mappings():
+    """The type -> native element table in load()'s docstring cannot drift."""
+    import re
+
+    from easysnowdata.stations.clients.awdb.awdb_client import _TYPE_TO_ELEMENTS
+    from easysnowdata.stations.clients.cdec.cdec_client import (
+        _TYPE_TO_SENSORS,
+        SENSORS,
+    )
+
+    doc = esd.stations.load.__doc__
+    rows = re.findall(r"^\s+``(\w+)``\s{2,}(.+?)\s{2,}(.+?)\s*$", doc, re.MULTILINE)
+    assert len(rows) == 7
+    for type_name, awdb, cdec in rows:
+        assert awdb == ", ".join(_TYPE_TO_ELEMENTS[type_name]), type_name
+        assert cdec == ", ".join(
+            f"{n} {SENSORS[n]['short_name']}" for n in _TYPE_TO_SENSORS[type_name]
+        ), type_name
+
+
+@pytest.mark.live
+def test_live_paradise_daily_temp_is_the_daily_mean_only():
+    """Regression: a day without TAVG was filled from TOBS (or TMAX, TMIN).
+
+    Paradise WY2021 has one such day; ``temp`` there came out of TAVG and
+    TOBS. Hourly, where AWDB has no TAVG, ``temp`` is the TOBS reading.
+    """
+    daily = esd.stations.load(
+        [PARADISE_CODE], variables=["temp"], time="2020-10-01/2021-09-30"
+    )
+    assert daily["temp"].attrs["native_variables"] == "TAVG"
+    hourly = esd.stations.load(
+        [PARADISE_CODE],
+        variables=["temp"],
+        time="2021-01-10/2021-01-10",
+        interval="hourly",
+    )
+    assert hourly["temp"].attrs["native_variables"] == "TOBS"

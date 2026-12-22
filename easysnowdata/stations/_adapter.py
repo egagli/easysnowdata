@@ -47,6 +47,8 @@ PRODUCT_IDS = {
     "slf": "slf-stations",
     "snih": "snih-stations",
     "ceaza": "ceaza-stations",
+    "fmi": "fmi-stations",
+    "usgs": "usgs-stations",
 }
 
 #: SLF datasets ``inventory(source="clients")`` lists, in this order.
@@ -211,7 +213,8 @@ def inventory(
     networks
         Which networks to list — any of ``"awdb"``, ``"cdec"``, ``"databc"``,
         ``"nve"``, ``"yukon"``, ``"alberta"``, ``"hydroquebec"``, ``"slf"``,
-        ``"snih"``, ``"ceaza"``. ``None`` (default) means all of them.
+        ``"snih"``, ``"ceaza"``, ``"fmi"``, ``"usgs"``. ``None`` (default)
+        means all of them.
     daily_only
         Keep only stations with a daily-or-better SWE or snow-depth record.
         On ``source="archive"`` this is the **probe-verified** verdict
@@ -393,6 +396,20 @@ def _advertised_daily(
                 not str(station.get("station_id", "")).startswith("GCOS-")
                 and bool(station.get("has_swe") or station.get("has_snwd"))
             )
+        elif network == "fmi":
+            # Every station of the four snow-depth networks reports daily
+            # depth; the archive's probe decides whether it has any
+            out.append(bool(station.get("network_code")))
+        elif network == "usgs":
+            # USGS daily values, or a continuous snow series the archive can
+            # resample; stations with only field readings are periodic
+            out.append(
+                any(
+                    station.get(f"has_{cadence}_{kind}")
+                    for cadence in ("daily", "hourly")
+                    for kind in ("swe", "snwd")
+                )
+            )
         elif network == "snih":
             # Code 73 is a snow pillow; the courses (74) are periodic
             out.append(73 in (station.get("snow_codes") or ()))
@@ -483,10 +500,45 @@ def load(
     variables
         Standardized types (``"swe"``, ``"snwd"``, ``"temp"``, … — the
         vocabulary in :data:`easysnowdata.stations.networks.TYPES`) or a
-        network's own native names. Default: SWE and snow depth. The returned
+        network's own native names. Default: SWE and snow depth, each network
+        asked only for the ones it serves (FMI has no SWE); a variable named
+        explicitly is passed on as it is, and a network that lacks it
+        raises. The returned
         data variables are always named for the *type*, whichever spelling
         went in; the native names that fed each one are in its
         ``native_variables`` attribute.
+
+        Where a type maps to several native elements, they are merged in
+        the order below and the first non-null value wins on each day:
+
+        ================  ============================  ==========================
+        type              AWDB (SNOTEL, SCAN, …)        CDEC (CCSS) sensors
+        ================  ============================  ==========================
+        ``swe``           WTEQ                          82 SNO ADJ, 3 SNOW WC
+        ``snwd``          SNWD                          18 SNOW DP
+        ``temp``          TAVG                          30 TEMP AV
+        ``temp_max``      TMAX                          31 TEMP MX
+        ``temp_min``      TMIN                          32 TEMP MN
+        ``precip``        PRCPSA, PRCP                  45 PPT INC, 16 PPT TB
+        ``precip_accum``  PREC                          2 RAIN
+        ================  ============================  ==========================
+
+        That is the daily (and coarser) mapping. At ``interval="hourly"``
+        ``temp`` is the reading instead — AWDB TOBS, CDEC sensor 4 TEMP —
+        since neither network serves an hourly mean. A type is never
+        filled from a different statistic: a day without a daily mean has
+        no ``temp``, not a midnight reading or a maximum. Ask for a native
+        name (``"TOBS"``) to get that series under its own type.
+
+        ``precip`` is always an amount per interval (a daily increment
+        here), never a running total. ``precip_accum`` is the gauge's
+        running total — since 1 October for AWDB's PREC — and is only
+        returned when asked for. Differencing it gives increments, but
+        the gauge resets, so mind the jumps. DataBC's ASWS stations
+        publish only a running total, so they serve ``precip_accum`` and no
+        ``precip``. Other networks' mappings are in each client's
+        ``VARIABLES`` (or ``SENSORS``) registry under
+        :mod:`easysnowdata.stations.clients`.
     time
         Any form :func:`easysnowdata.temporal.parse_time` accepts:
         ``"2023-10"``, ``("2023-10-01", "2024-06-30")``, ``"2023-10/2024-06"``.
@@ -494,7 +546,9 @@ def load(
     interval
         ``"daily"`` (default), ``"hourly"``, ``"monthly"``, … — the shared
         interval vocabulary. A network that cannot serve it raises its own
-        ``{Client}Error`` rather than quietly resampling.
+        ``{Client}Error`` rather than quietly resampling. USGS serves only
+        its own daily values, which most of its snow stations do not have:
+        ask it for ``"hourly"``.
     networks
         Pin every station to this network (or these networks) instead of
         working out which one each code belongs to.
@@ -555,6 +609,7 @@ def load(
     grouped = _split(stations, networks)
     begin, end = _window(time)
     wanted = _variable_names(variables)
+    default_variables = variables is _DEFAULT_VARIABLES or variables is None
 
     records: dict[str, list[dict]] = {}
     products: list[Any] = []
@@ -572,12 +627,16 @@ def load(
             end or "today",
         )
         records[network] = []
+        asked = list(wanted)
+        if default_variables:
+            served = {v.name for v in product.variables}
+            asked = [w for w in wanted if w in served] or asked
         for kwargs, native_ids, qualify in _requests(network, ids):
             client = _client(network, **kwargs)
             with auth.env(*_nets.get(network).requires):
                 got = client.get_data(
                     station_ids=native_ids,
-                    variables=list(wanted),
+                    variables=asked,
                     begin_date=begin,
                     end_date=end,
                     interval=interval,

@@ -65,6 +65,18 @@ NVE
   The **Norwegian Water Resources and Energy Directorate**, whose HydAPI serves
   Norway's snow stations (it needs a free API key).
 
+USGS
+  The **U.S. Geological Survey**. Its Water Data APIs serve the
+  `usgs-stations` snow and meteorological stations (an optional free API key,
+  `API_USGS_PAT`, raises the rate limits), and its Watershed Boundary Dataset
+  defines the {term}`HUC` units.
+
+NGWOS
+  The USGS **Next Generation Water Observing System**, which adds dense
+  monitoring in a few reference basins. In the Upper Colorado River Basin it
+  includes the high-elevation snow and meteorological stations in
+  `usgs-stations`.
+
 ECMWF
   The **European Centre for Medium-Range Weather Forecasts**, which produces
   {term}`ERA5`.

@@ -29,6 +29,9 @@ from easysnowdata.stations.clients.awdb.awdb_client import (
 from easysnowdata.stations.clients.awdb.awdb_client import (
     DATA_FLAGS as AWDB_DATA_FLAGS,
 )
+from easysnowdata.stations.clients.awdb.awdb_client import (
+    VARIABLES as AWDB_VARIABLES,
+)
 from easysnowdata.stations.clients.cdec import CDECClient, CDECError
 from easysnowdata.stations.clients.cdec.cdec_client import (
     _normalise_cdec_date,
@@ -39,6 +42,8 @@ from easysnowdata.stations.clients.ceaza import ceaza_client as ceaza
 from easysnowdata.stations.clients.databc import DataBCClient, DataBCError
 from easysnowdata.stations.clients.dwd import DWDClient, DWDError
 from easysnowdata.stations.clients.dwd import dwd_client as dwd
+from easysnowdata.stations.clients.fmi import FMIClient, FMIError
+from easysnowdata.stations.clients.fmi import fmi_client as fmi
 from easysnowdata.stations.clients.ghcnd import GHCNDClient, GHCNDError
 from easysnowdata.stations.clients.ghcnd import ghcnd_client as ghcnd
 from easysnowdata.stations.clients.hydroquebec import (
@@ -65,6 +70,8 @@ from easysnowdata.stations.clients.southern_andes import (
 )
 from easysnowdata.stations.clients.syke import SYKEClient, SYKEError
 from easysnowdata.stations.clients.syke import syke_client as syke
+from easysnowdata.stations.clients.usgs import USGSClient, USGSError
+from easysnowdata.stations.clients.usgs import usgs_client as usgs
 from easysnowdata.stations.clients.yukon import YukonClient, YukonError
 from easysnowdata.stations.clients.yukon.yukon_client import (
     _resolve_variables as yukon_resolve,
@@ -75,9 +82,11 @@ from easysnowdata.stations.clients.yukon.yukon_client import (
 
 def test_awdb_resolves_types_and_codes():
     assert _resolve_variables_to_awdb(["swe"]) == ["WTEQ"]
-    # TAVG leads: the daily mean wins over the instantaneous reading when a
-    # consumer flattens both into one `temp` series.
-    assert _resolve_variables_to_awdb(["temp"]) == ["TAVG", "TOBS", "TMAX", "TMIN"]
+    # `temp` is one statistic: the daily mean, never backed up by a reading
+    # (TOBS) or the day's extremes (TMAX, TMIN). Hourly it is the reading.
+    assert _resolve_variables_to_awdb(["temp"]) == ["TAVG"]
+    assert _resolve_variables_to_awdb(["temp"], "HOURLY") == ["TOBS"]
+    assert _resolve_variables_to_awdb(["TOBS"]) == ["TOBS"]  # named: as given
     assert _resolve_variables_to_awdb(None)  # all variables
 
 
@@ -199,6 +208,100 @@ def test_databc_manual_survey_file_load_failure_raises(monkeypatch, url):
         client._get_mss_survey_data()
 
 
+_WSS = "Yukon Government Department of Environment, Water Science and Stewardship"
+_ECCC = "Environment and Climate Change Canada"
+
+
+def _yukon_series(owner, variable="snwd_cm", interval="hourly"):
+    return {
+        "timeseries_id": "21",
+        "location_id": "43",
+        "variable": variable,
+        "aggregation": "instantaneous",
+        "interval": interval,
+        "owner": owner,
+    }
+
+
+def test_yukon_daily_records_carry_the_series_default_owner():
+    """measurementsDaily names no owner, so the series' default owner it is."""
+    rec = YukonClient()._build_record(
+        {"timeseries_id": "1651", "date": "2024-01-01", "value": "29"},
+        _yukon_series(_ECCC, interval="daily"),
+        "08AA-MET-00003",
+        want_daily=True,
+        include_flags=False,
+    )
+    assert rec["owner"] == _ECCC
+    assert "contributor" not in rec
+
+
+def test_yukon_sub_daily_records_carry_each_measurements_own_owner():
+    """Ownership is applied per measurement and can change within a series."""
+    row = {
+        "timeseries_id": "21",
+        "datetime": "2024-01-01T00:00:00Z",
+        "value_corrected": "44.9",
+        "owner": "Water Survey of Canada",
+        "contributor": _WSS,
+    }
+    rec = YukonClient()._build_record(
+        row, _yukon_series(_WSS), "09AA-M1", want_daily=False, include_flags=False
+    )
+    assert rec["owner"] == "Water Survey of Canada"  # the row's, not the default
+    assert rec["contributor"] == _WSS
+    del row["owner"], row["contributor"]
+    rec = YukonClient()._build_record(
+        row, _yukon_series(_WSS), "09AA-M1", want_daily=False, include_flags=False
+    )
+    assert rec["owner"] == _WSS  # falls back to the series' default
+    assert "contributor" not in rec
+
+
+def test_yukon_owners_become_a_per_station_coordinate():
+    from easysnowdata.stations import _frames
+
+    def rec(code, owner, value):
+        return {
+            "station_id": code,
+            "date": "2024-01-01",
+            "variable": "snwd_cm",
+            "type": "snwd",
+            "value": value,
+            "units": "cm",
+            "interval": "daily",
+            "owner": owner,
+        }
+
+    records = [rec("09AA-M1", _WSS, 40.0), rec("08AA-MET-00003", _ECCC, 29.0)]
+    ds = _frames.records_to_dataset(
+        records, "yukon", stations=["09AA-M1", "08AA-MET-00003", "09BA-M7"]
+    )
+    owners = dict(zip(ds["station"].values, ds["snwd_owner"].values, strict=True))
+    assert owners == {"09AA-M1": _WSS, "08AA-MET-00003": _ECCC, "09BA-M7": ""}
+    assert ds["snwd_owner"].dims == ("station",)
+    assert ds["snwd"].attrs["owners"] == f"{_ECCC}; {_WSS}"
+
+
+def test_networks_that_name_no_owner_get_no_owner_coordinate():
+    from easysnowdata.stations import _frames
+
+    records = [
+        {
+            "station_id": "679:WA:SNTL",
+            "date": "2024-01-01",
+            "variable": "WTEQ",
+            "type": "swe",
+            "value": 1.0,
+            "units": "cm",
+            "interval": "daily",
+        }
+    ]
+    ds = _frames.records_to_dataset(records, "awdb")
+    assert "swe_owner" not in ds.coords
+    assert "owners" not in ds["swe"].attrs
+
+
 def test_yukon_unsupported_interval_raises():
     client = YukonClient()
     with pytest.raises(YukonError, match="Unsupported interval"):
@@ -279,6 +382,129 @@ def test_awdb_get_data_emits_metric_and_hourly_datetime():
     assert by_var["WTEQ"]["value"] == pytest.approx(25.4)
     assert by_var["WTEQ"]["units"] == "cm"
     assert by_var["TOBS"]["datetime"] == "2024-01-01 05:00"
+
+
+def test_awdb_precip_is_increments_only_and_the_running_total_has_its_own_type():
+    """PREC is the water-year running total, not a daily amount.
+
+    Coalesced into ``precip`` it filled each missing increment with the season
+    so far: 2788.92 mm on a single day at Paradise in WY2021.
+    """
+    assert _resolve_variables_to_awdb("precip") == ["PRCPSA", "PRCP"]
+    assert _resolve_variables_to_awdb("precip_accum") == ["PREC"]
+    assert AWDB_VARIABLES["PREC"]["type"] == "precip_accum"
+    assert AWDB_VARIABLES["PRCP"]["type"] == "precip"
+    assert AWDB_VARIABLES["PRCPSA"]["type"] == "precip"
+
+
+def test_cdec_temp_is_the_daily_mean_daily_and_the_reading_hourly():
+    assert _resolve_variables_to_cdec_sensors("temp") == [30]
+    assert _resolve_variables_to_cdec_sensors("temp", "D") == [30]
+    assert _resolve_variables_to_cdec_sensors("temp", "H") == [4]
+    assert _resolve_variables_to_cdec_sensors("temp", "E") == [4]
+    assert _resolve_variables_to_cdec_sensors("TEMP") == [4]  # named: as given
+
+
+def test_awdb_temp_never_falls_back_to_another_statistic():
+    """A day without TAVG has no `temp`, not TOBS or TMAX in its place."""
+    from easysnowdata.stations import _frames
+
+    client = _awdb_temps(("TOBS", 30.2), ("TMAX", 41.0))  # °F; no TAVG that day
+    records = client.get_data(station_ids=["679:WA:SNTL"], variables="temp")
+    assert records == []
+    hourly = client.get_data(
+        station_ids=["679:WA:SNTL"], variables="temp", interval="hourly"
+    )
+    assert [r["variable"] for r in hourly] == ["TOBS"]
+    ds = _frames.records_to_dataset(hourly, "awdb")
+    assert ds["temp"].attrs["native_variables"] == "TOBS"
+
+
+def _awdb_temps(*blocks):
+    """A client whose API answers the elements asked for, in °F."""
+    client = AWDBClient()
+
+    def fake_fetch(ids, elements, duration, begin, end):
+        return [
+            {
+                "stationTriplet": "679:WA:SNTL",
+                "data": [
+                    {
+                        "stationElement": {
+                            "elementCode": code,
+                            "durationName": duration,
+                            "storedUnitCode": "degF",
+                        },
+                        "values": [{"date": "2021-01-15", "value": value}],
+                    }
+                    for code, value in blocks
+                    if code in elements
+                ],
+            }
+        ]
+
+    client._get_data_awdb = fake_fetch
+    return client
+
+
+def test_cdec_and_databc_running_totals_are_not_precip():
+    from easysnowdata.stations.clients.cdec.cdec_client import SENSORS
+    from easysnowdata.stations.clients.databc.databc_client import (
+        _TYPE_TO_DATABC_VARS,
+    )
+    from easysnowdata.stations.clients.databc.databc_client import (
+        VARIABLES as DATABC_VARIABLES,
+    )
+
+    assert SENSORS[2]["type"] == "precip_accum"  # RAIN, accumulated
+    assert 2 not in _resolve_variables_to_cdec_sensors("precip")
+    assert _resolve_variables_to_cdec_sensors("precip_accum") == [2]
+    assert DATABC_VARIABLES["precip_cumul_mm"]["type"] == "precip_accum"
+    assert "precip" not in _TYPE_TO_DATABC_VARS
+
+
+def _awdb_precip_day(*blocks):
+    """A client whose API answers the elements asked for, in *blocks*' order."""
+    client = AWDBClient()
+
+    def fake_fetch(ids, elements, duration, begin, end):
+        return [
+            {
+                "stationTriplet": "679:WA:SNTL",
+                "data": [
+                    {
+                        "stationElement": {
+                            "elementCode": code,
+                            "durationName": "DAILY",
+                        },
+                        "values": [{"date": "2021-08-19", "value": value}],
+                    }
+                    for code, value in blocks
+                    if code in elements
+                ],
+            }
+        ]
+
+    client._get_data_awdb = fake_fetch
+    return client
+
+
+def test_awdb_emits_elements_in_the_order_of_preference_not_the_apis():
+    """The merge keeps the first non-null, so the order is the precedence."""
+    from easysnowdata.stations import _frames
+
+    # The API happens to answer PRCP before PRCPSA, and carries PREC too.
+    client = _awdb_precip_day(("PREC", 2788.92), ("PRCP", 1.0), ("PRCPSA", 2.0))
+    records = client.get_data(station_ids=["679:WA:SNTL"], variables="precip")
+    assert [r["variable"] for r in records] == ["PRCPSA", "PRCP"]
+
+    both = client.get_data(
+        station_ids=["679:WA:SNTL"], variables=["precip", "precip_accum"]
+    )
+    ds = _frames.records_to_dataset(both, "awdb")
+    assert ds["precip"].item() == pytest.approx(2.0)  # PRCPSA wins
+    assert ds["precip"].attrs["native_variables"] == "PRCP PRCPSA"
+    assert ds["precip_accum"].item() == pytest.approx(2788.92)
 
 
 def test_awdb_data_flags_importable_and_empty():
@@ -459,6 +685,8 @@ _ALL_CLIENT_MODULES = (
     "southern_andes",
     "snih",
     "ceaza",
+    "fmi",
+    "usgs",
 )
 
 
@@ -572,6 +800,8 @@ _NEW_CLIENTS = (
     (SouthernAndesClient, SouthernAndesError, "5703009", "periodic"),
     (SNIHClient, SNIHError, "19145", "hourly"),
     (CEAZAClient, CEAZAError, "TPF", "periodic"),
+    (FMIClient, FMIError, "101932", "periodic"),
+    (USGSClient, USGSError, "USGS-390012106455401", "monthly"),
 )
 
 
@@ -616,6 +846,8 @@ def test_new_clients_data_flags_importable():
     assert "W" in ghcnd.DATA_FLAGS  # QFLAG "too warm for snow"
     assert dwd.DATA_FLAGS["10"].startswith("Quality control finished")
     assert set(syke.DATA_FLAGS) == {"96", "110", "117"}
+    assert set(fmi.DATA_FLAGS) == {"snow_free", "no_precipitation"}
+    assert {"Approved", "Provisional"} <= set(usgs.DATA_FLAGS)
     assert "NSIDC:3" in rihmi.DATA_FLAGS and "Q1:9" in rihmi.DATA_FLAGS
 
 
@@ -632,6 +864,8 @@ def test_new_clients_snow_output_units_are_cm():
         "southern_andes": southern_andes.VARIABLES,
         "snih": snih.VARIABLES,
         "ceaza": ceaza.VARIABLES,
+        "fmi": fmi.VARIABLES,
+        "usgs": usgs.VARIABLES,
     }
     bad = {
         (name, key): info["output_units"]
@@ -1171,14 +1405,14 @@ _YUKON_LOCATIONS = (
 )
 
 
-def _yukon_with(monkeypatch, timeseries_body):
+def _yukon_with(monkeypatch, timeseries_body, locations=_YUKON_LOCATIONS):
     client = YukonClient()
 
     def fake_get(endpoint, params=None):
         if endpoint == "timeseries":
             return timeseries_body
         if endpoint == "locations":
-            return _YUKON_LOCATIONS
+            return locations
         raise AssertionError(endpoint)
 
     monkeypatch.setattr(client, "_get", fake_get)
@@ -1223,6 +1457,42 @@ def test_yukon_snow_series_still_lists_the_station(monkeypatch):
     assert ids == ["09AA-M1", "09AA-SC01"]
 
 
+@pytest.mark.parametrize(
+    "network",
+    ["Yukon Snow and Meteorological Monitoring Network", "Yukon Snow Survey Network"],
+)
+def test_yukon_snow_pillows_are_found_under_either_network_name(
+    monkeypatch, caplog, network
+):
+    """AquaCache renamed the pillows' network (seen 2026-12-21); both match.
+
+    Matching only the old name dropped all nine snow pillows silently.
+    """
+    client = _yukon_with(
+        monkeypatch,
+        "timeseries_id,location_id,parameter_name,aggregation_type,default_show\n"
+        "1,7,snow water equivalent,instantaneous,TRUE\n",
+        locations=_YUKON_LOCATIONS.replace("Yukon Snow Survey Network", network),
+    )
+    stations = client.get_automated_stations()
+    assert [(s["station_id"], s["station_type"]) for s in stations] == [
+        ("09AA-M1", "AWS")
+    ]
+    assert stations[0]["network"] == "Yukon Snow Survey Network"  # display name
+    assert "network names have probably changed" not in caplog.text
+
+
+def test_yukon_warns_when_no_snow_pillow_matches_a_known_network(monkeypatch, caplog):
+    client = _yukon_with(
+        monkeypatch,
+        "timeseries_id,location_id,parameter_name,aggregation_type,default_show\n"
+        "1,7,snow water equivalent,instantaneous,TRUE\n",
+        locations=_YUKON_LOCATIONS.replace("Yukon Snow Survey Network", "Renamed"),
+    )
+    assert client.get_automated_stations() == []
+    assert "network names have probably changed" in caplog.text
+
+
 def test_yukon_failed_timeseries_request_raises(monkeypatch):
     client = YukonClient()
 
@@ -1241,3 +1511,121 @@ def test_yukon_allow_partial_returns_courses_with_a_warning(monkeypatch, caplog)
     stations = client.get_all_stations()
     assert [s["station_id"] for s in stations] == ["09AA-SC01"]
     assert "automated and ECCC stations" in caplog.text
+
+
+# ── CDEC: daily flags come from daily sensors, not sensor presence ───────────
+
+
+def _cdec_stub(monkeypatch, client, by_query, fail=None):
+    """Stub the station searches: ``by_query[(sensor, dur or None)]`` lists ids."""
+    from easysnowdata.stations.clients.cdec import cdec_client as cdec
+
+    def fake_html(url, params=None, **kwargs):
+        key = (int(params["sensor"]), params.get("dur"))
+        if fail == key:
+            raise CDECError("HTTP 503")
+        return f"{key[0]}|{key[1]}"
+
+    def fake_parse(html):
+        sensor, dur = html.split("|")
+        key = (int(sensor), None if dur == "None" else dur)
+        return [
+            {"station_id": sid, "name": sid, "elevation_ft": 8000.0}
+            for sid in by_query.get(key, [])
+        ]
+
+    monkeypatch.setattr(client, "_get_html", fake_html)
+    monkeypatch.setattr(cdec, "_parse_station_search_html", fake_parse)
+    monkeypatch.setattr(client, "get_snow_courses", lambda: [])
+    monkeypatch.setattr(client, "get_snow_pillows", lambda: [])
+
+
+_CDEC_QUERIES = {
+    # EMV: a monthly snow course (all three sensors, monthly only)
+    # QUA: a pillow, SWE daily + hourly, depth daily
+    # BU1: depth recorded hourly only
+    (3, None): ["EMV", "QUA"],
+    (18, None): ["EMV", "QUA", "BU1"],
+    (82, None): ["EMV", "QUA"],
+    (3, "M"): ["EMV"],
+    (18, "M"): ["EMV"],
+    (82, "M"): ["EMV"],
+    (3, "D"): ["QUA"],
+    (82, "D"): ["QUA"],
+    (18, "D"): ["QUA"],
+    (3, "H"): ["QUA"],
+    (18, "H"): ["QUA", "BU1"],
+}
+
+
+def test_cdec_daily_flags_follow_daily_sensors(monkeypatch):
+    client = CDECClient()
+    _cdec_stub(monkeypatch, client, _CDEC_QUERIES)
+    st = {s["station_id"]: s for s in client.get_stations()}
+    assert st["EMV"]["sensor_durations"] == {3: ["M"], 18: ["M"], 82: ["M"]}
+    assert not st["EMV"]["has_daily_swe"] and not st["EMV"]["has_daily_snwd"]
+    assert st["QUA"]["has_daily_swe"] and st["QUA"]["has_daily_snwd"]
+    assert st["QUA"]["sensor_durations"][3] == ["D", "H"]
+    assert st["BU1"]["sensor_durations"] == {18: ["H"]}
+    assert not st["BU1"]["has_daily_snwd"]
+
+
+def test_cdec_failed_duration_search_falls_back_to_sensor_presence(monkeypatch, caplog):
+    client = CDECClient()
+    _cdec_stub(monkeypatch, client, _CDEC_QUERIES, fail=(18, "D"))
+    st = {s["station_id"]: s for s in client.get_stations()}
+    assert st["EMV"]["sensor_durations"] is None
+    assert st["EMV"]["has_daily_swe"]  # over-advertised, never hidden
+    assert "fall back to sensor presence" in caplog.text
+
+
+def test_cdec_snow_values_outside_0_to_15_m_are_nulled(monkeypatch):
+    """DESIGN.md §3.6. CDEC's sensor-network event series carry values like
+    -314 920 in (G01) or 8 287 in (DPK); a small negative depth is noise."""
+    client = CDECClient()
+    rows = [
+        {"stationId": "G01", "SENSOR_NUM": 18, "date": "2024-1-1 0:00", "value": v}
+        for v in (-314920.0, 8287.0, -2.0, 0.0, 60.0)
+    ] + [{"stationId": "G01", "SENSOR_NUM": 30, "date": "2024-1-1 0:00", "value": -4.0}]
+    monkeypatch.setattr(client, "_get_json", lambda url, params=None: rows)
+    out = client._get_data_cdec(["G01"], [18, 30], "E", "2024-01-01", "2024-01-01")
+    by_sensor = {b["stationElement"]["sensorNum"]: b["values"] for b in out[0]["data"]}
+    assert [v["value"] for v in by_sensor[18]] == [None, None, None, 0.0, 152.4]
+    # the limit is for snow only: -4 °F is a real temperature
+    assert by_sensor[30][0]["value"] == pytest.approx(-20.0)
+
+
+def test_cdec_daily_series_is_returned_as_published(monkeypatch):
+    """The bound is for the sub-daily series: CDEC's daily records carry
+    small negatives (-3 in at ADM) that archives built from them keep."""
+    client = CDECClient()
+    rows = [
+        {"stationId": "ADM", "SENSOR_NUM": 18, "date": "2024-1-1 0:00", "value": v}
+        for v in (-3.0, 0.0, 60.0)
+    ]
+    monkeypatch.setattr(client, "_get_json", lambda url, params=None: rows)
+    out = client._get_data_cdec(["ADM"], [18], "D", "2024-01-01", "2024-01-01")
+    assert [v["value"] for v in out[0]["data"][0]["values"]] == [-7.62, 0.0, 152.4]
+
+
+def test_cdec_cut_off_json_is_retried_once_then_raises(monkeypatch):
+    client = CDECClient()
+
+    class _Resp:
+        def __init__(self, body):
+            self.content = body
+
+        def json(self):
+            import json
+
+            return json.loads(self.content)
+
+    bodies = [b'[{"a": 1}, {"b"', b'[{"a": 1}]']
+    monkeypatch.setattr(
+        client, "_request", lambda m, u, params=None: _Resp(bodies.pop(0))
+    )
+    assert client._get_json("u") == [{"a": 1}]
+
+    monkeypatch.setattr(client, "_request", lambda m, u, params=None: _Resp(b'[{"b"'))
+    with pytest.raises(CDECError, match="Unreadable JSON"):
+        client._get_json("u")

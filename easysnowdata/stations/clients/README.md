@@ -33,8 +33,10 @@ time-series data.
 17. [SouthernAndesClient — Southern Andes snow depth (Chile, Argentina)](#17-southernandesclient)
 18. [SNIHClient — SNIH snow pillows and courses (Argentina)](#18-snihclient)
 19. [CEAZAClient — CEAZA-Met (Chile)](#19-ceazaclient)
-20. [Error Handling](#20-error-handling)
-21. [Adding a New Client](#21-adding-a-new-client)
+20. [FMIClient — FMI open data (Finland)](#20-fmiclient)
+21. [USGSClient — USGS Water Data APIs (United States)](#21-usgsclient)
+22. [Error Handling](#22-error-handling)
+23. [Adding a New Client](#23-adding-a-new-client)
 
 ---
 
@@ -110,8 +112,11 @@ them natively in inches / °F / mph.
 |---|---|---|
 | `WTEQ` | Snow Water Equivalent | cm (from inches) |
 | `SNWD` | Snow Depth | cm (from inches) |
-| `TOBS` / `TMAX` / `TMIN` | Air temperature | °C (from °F) |
-| `PREC` / `PRCP` / `PRCPSA` | Precipitation | mm (from inches) |
+| `TAVG` | Daily mean air temperature (type `temp` at daily and coarser intervals) | °C (from °F) |
+| `TOBS` | Air temperature at observation time (type `temp` at hourly intervals only) | °C (from °F) |
+| `TMAX` / `TMIN` | Daily maximum / minimum (types `temp_max` / `temp_min`, never `temp`) | °C (from °F) |
+| `PRCPSA` / `PRCP` | Precipitation increment, snow-adjusted / raw (type `precip`, in that order) | mm (from inches) |
+| `PREC` | Precipitation accumulated since 1 October (type `precip_accum`, never merged into `precip`) | mm (from inches) |
 | `RHUM` | Relative humidity | % |
 | `WSPDV` / `WSPDX` | Wind speed / gust | km/h (from mph) |
 | `WDIRV` | Wind direction | degrees |
@@ -233,8 +238,9 @@ from easysnowdata.stations.clients.cdec.cdec_client import SENSORS, DATA_FLAGS, 
 | 82 | SNO ADJ | `swe` | **Preferred SWE** — quality-controlled, offset-adjusted version of sensor 3 |
 
 The registry also covers the met suite at CCSS stations (all converted to
-metric in-client): precipitation 2/45/16 (in → mm), air temperature
-4/30/31/32 (°F → °C), relative humidity 12, wind 9 (mph → km/h) / 10,
+metric in-client): precipitation 45/16 (`precip`, increments; in → mm)
+and 2 (`precip_accum`, the running gauge total; in → mm), air temperature
+4/30/31/32 (°F → °C; `temp` is 30 TEMP AV daily and 4 TEMP hourly, never both), relative humidity 12, wind 9 (mph → km/h) / 10,
 solar 103, and soil moisture 283/310/286/287.
 `get_data(variables=None)` defaults to the snow sensors.
 
@@ -311,9 +317,22 @@ Fields: `station_id`, `name`, `elevation_ft`, `latitude`, `longitude`,
 
 #### `get_stations(sensors, active_only)` → `list[dict]`
 
-Queries the CDEC station search for each sensor number and merges results.
-Also supplements with the snow course and pillow lists to set `is_snow_course`,
-`is_snow_pillow`, `has_daily_swe`, `has_daily_snwd` flags on each station dict.
+Queries the CDEC station search for each sensor number and merges results,
+then repeats each search with CDEC's duration filter (`dur=D/H/E/M`, 12 more
+requests) to record `sensor_durations` (`{3: ["D", "H"], 18: ["M"], …}`).
+`has_daily_swe` (sensor 3 or 82) and `has_daily_snwd` (18) are True only for a
+**daily** sensor: the plain search lists every station with the sensor at any
+duration, and most of its ~560 snow stations are monthly courses. In November
+2026, 145 had a daily snow sensor, ~340 only monthly ones and 74 only hourly
+or event ones. If a duration search fails, the flags fall back to sensor
+presence (with a warning) and `sensor_durations` is `None`. In the hourly and
+event series, SWE and snow depth outside 0–15 m are returned as `None`
+(DESIGN.md §3.6): CDEC's wireless sensor networks carry values such as
+−799,899 cm (G01) and 21,049 cm (DPK). Daily and monthly series are returned
+as CDEC publishes them, small negative readings included (0.3.7 nulled those
+too). A response that arrives cut off is retried once, then raises
+`CDECError`. The snow course
+and pillow lists set `is_snow_course` and `is_snow_pillow`.
 
 ```python
 # All stations with any snow sensor
@@ -436,7 +455,7 @@ and `_get_asws_sw_hourly_data()` (always hourly, SW.csv).
 | `swe_mm` | mm | `_get_asws_sw_hourly_data()` | Yes | Hourly raw pillow (SW.csv) |
 | `snwd_cm` | cm | `_get_asws_sd_data()` | Yes | Snow depth sensor (SD.csv) |
 | `air_temp_degc` | °C | `_get_asws_ta_data()` | Yes | Air temperature (TA.csv) |
-| `precip_cumul_mm` | mm | `_get_asws_pc_data()` | Yes | Cumulative precipitation (PC.csv) |
+| `precip_cumul_mm` | mm | `_get_asws_pc_data()` | Yes | Cumulative precipitation (PC.csv); type `precip_accum`, so DataBC has no `precip` |
 | `baro_press_hpa` | hPa | `_get_asws_pa_data()` | **No** | Barometric pressure (PA.csv) |
 | `wind_dir_deg` | ° | `_get_asws_ud_data()` | **No** | Wind direction (UD.csv) |
 | `wind_spd_kmh` | km/h | `_get_asws_us_data()` | **No** | Wind speed (US.csv) |
@@ -806,6 +825,35 @@ visibility column made every series read as hidden, and the client
 returned the 92 courses alone. `YukonClient(allow_partial=True)` logs a
 warning and returns the half that loaded.
 
+AquaCache now files the pillows and courses under the network "Yukon Snow
+and Meteorological Monitoring Network" (seen 2026-12-21; it was "Yukon Snow
+Survey Network"). `SNOW_NETWORKS` holds both names and the default network
+filter matches either; matching only the old one silently dropped all nine
+pillows (egagli/easysnowdata#118). If no pillow matches, a warning says the
+network names have probably changed again.
+
+### Data ownership: credit the record's `owner`
+
+AquaCache is a hub. Beside the Government of Yukon's own data it serves
+ECCC climate data, Water Survey of Canada data (air temperature included),
+wildfire and avalanche agencies' stations and more, and ownership is
+applied per measurement, so it can change through a series' life (Ghislain
+de Laplante, AquaCache's developer, 2026-10-27). Every record carries
+`owner`:
+
+| Record | `owner` comes from |
+|---|---|
+| sub-daily (`/timeseries/measurements`) | the measurement's own `owner`; `contributor` too when given |
+| daily (`/timeseries/measurementsDaily`) | the series' `default_owner` from `/timeseries`; the daily endpoint returns no owner (v1 and v2, csv and json, checked 2026-12-21) |
+| snow survey (`/snow-survey/data`) | the Yukon Snow Survey Network's operator; the endpoint names no owner |
+
+`stations.load()` carries it to the Dataset as a per-station
+`<type>_owner` coordinate (`snwd_owner`, …) and an `owners` attribute on
+each variable. The catalog's Government of Yukon credit and the Open
+Government Licence – Yukon cover only what Yukon owns. Of the snow series,
+SWE is all the Water Science and Stewardship Branch's; snow depth is split
+between that branch (the pillows) and ECCC (the eight `YKEC` stations).
+
 ### Key data variables
 
 ```python
@@ -1138,14 +1186,17 @@ for rec in c.get_year_data(2026, station_ids=["RSM00027612", "USC00457780"]):
 
 ## 8. Other SWE and snow-depth clients: overview
 
-The eleven clients in §9–§19 follow the same contract (DESIGN.md §3) but
-are **not wired into** `stations.networks`, the catalog,
-`inventory()`/`load()` or the `global_snow_networks` archive. Use them
-directly. All are exported from `easysnowdata.stations.clients` and need no
+The twelve clients in §9–§20 follow the same contract (DESIGN.md §3) but
+were added without being wired into `stations.networks`, the catalog,
+`inventory()`/`load()` or the `global_snow_networks` archive; use them
+directly. Since then Alberta, Hydro-Québec, SLF, SNIH, CEAZA and FMI have
+been registered in `stations.networks` and the catalog (each section's
+**Status** line says where it stands). All are exported from `easysnowdata.stations.clients` and need no
 credentials (RIHMI's scripted АИСОРИ-М export and a registered CEAZA user
 name are optional), and their module docstrings document endpoints, units,
 conventions and caveats in full. Counts were checked live on 2026-10-14
-(the Southern Andes, SNIH and CEAZA clients on 2026-10-15).
+(the Southern Andes, SNIH and CEAZA clients on 2026-10-15, FMI on
+2026-11-04).
 
 "Daily SWE" means at least 30 days with SWE > 0 in the densest 90-day
 window of a season.
@@ -1163,6 +1214,8 @@ window of a season.
 | [`SouthernAndesClient`](#17-southernandesclient) | Southern Andes snow depth (Zenodo, Medina Mendoza & Caro 2026) | 69 (57 reporting in 2024) | no SWE: ultrasonic snow depth, daily | none | 2010–2024; versioned | CC BY 4.0 |
 | [`SNIHClient`](#18-snihclient) | SNIH / Base de Datos Hidrológica Integrada, Argentina (portal page methods) | 50 snow (34 pillows; 29 reporting) | pillows: validated daily SWE + raw 4–6 h telemetry; manual snow courses at 5 sites | 23 in 2023 (validated); 25 in 2026 from raw telemetry | validated 1989–2024; courses from 1951; raw 2009–present | SNIH terms of use: free use incl. commercial, cite SIPH/network |
 | [`CEAZAClient`](#19-ceazaclient) | CEAZA-Met web service (CEAZA, Chile) | 17 snow stations (10 active) of ~95 | automatic SWE (5 sensors) and snow weight (3 sensors) at 6 stations; hourly | 3 in 2025 (El Tapado, Tascadero, Llano de Las Liebres) | snow from 2011; near real time | none stated; terms: register by e-mail, credit CEAZA |
+| [`FMIClient`](#20-fmiclient) | FMI open-data WFS (Finland) | 2,458 stations (255 active); 907 with daily snow depth | no SWE: daily snow depth, automatic (06 UTC reading) and manual | none | snow depth from 1895 (Helsinki), most from 1959; daily | CC BY 4.0 |
+| [`USGSClient`](#21-usgsclient) | USGS Water Data OGC API v1 (United States) | 37 snow stations (22 active), 16 in Colorado | automatic SWE at 18 stations, 15-minute or hourly; depth at 36 | none (no daily SWE values; resample hourly) | from 2001; near real time | public domain (CC0 on the DOI record) |
 
 Overlaps to know about: NorSWE contains CanSWE, SNOTEL, NRCS courses,
 CDEC, NVE, SYKE, SLF GCOS and RIHMI route surveys; CanSWE contains the
@@ -2744,7 +2797,383 @@ All `GET https://www.ceazamet.cl/ws/pop_ws.php?fn=…&p_cod=ceazamet`:
 
 ---
 
-## 20. Error Handling
+## 20. FMIClient
+
+**Module:** `easysnowdata.stations.clients.fmi.fmi_client`
+**Source:** Finnish Meteorological Institute (FMI) open-data WFS download
+service, <https://opendata.fmi.fi/wfs> (WFS 2.0 stored queries); manual at
+<https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services>
+**Auth:** none
+**Licence:** CC BY 4.0 (<https://en.ilmatieteenlaitos.fi/open-data-licence>);
+attribute "Finnish Meteorological Institute".
+**Status:** registered in `stations.networks` and the catalog (codes
+`FMI-<fmisid>`); not yet in `global_snow_networks`.
+
+Daily snow depth from FMI's automatic weather stations and its manual
+precipitation, climate and manned weather stations, open and closed, with
+records from 1895 at Helsinki Kaisaniemi and from 1959 at most stations. Daily temperature and
+precipitation, and hourly or 10-minute automatic-station data, come from
+the same service. **No SWE**: Finnish snow-course SWE is Syke's
+([§14](#14-sykeclient)); Sodankylä's research SWE record is on FMI's
+separate LITDB portal (<https://litdb.fmi.fi>), which this client does not
+read.
+
+```python
+from easysnowdata.stations.clients import FMIClient
+from easysnowdata.stations.clients.fmi.fmi_client import (
+    VARIABLES, DATA_FLAGS, SNOW_NETWORKS,
+)
+client = FMIClient()
+```
+
+### Variables
+
+| Key | `type` | Native | Emitted | Interval |
+|---|---|---|---|---|
+| `snow` | `snwd` | cm | cm | `daily` |
+| `tday` | `temp` | °C | °C | `daily` |
+| `tmin` / `tmax` | `temp_min` / `temp_max` | °C | °C | `daily` |
+| `rrday` | `precip` | mm | mm | `daily` |
+| `snow_aws` | `snwd` | cm | cm | `hourly`, `sub_hourly` |
+| `t2m`, `rh`, `p_sea` | `temp`, `rh`, `baro` | °C, %, hPa | same | `hourly`, `sub_hourly` |
+| `ws_10min` / `wg_10min` | `wind_spd` / `wind_gust` | m/s | **km/h** (× 3.6) | `hourly`, `sub_hourly` |
+| `wd_10min` | `wind_dir` | degrees | degrees | `hourly`, `sub_hourly` |
+| `r_1h` | `precip` | mm | mm | `hourly` |
+
+`variables=None` is snow depth (`snow` daily, `snow_aws` sub-daily). A
+variable asked for at an interval it is not served at raises: the daily
+query rejects `snow_aws` upstream with HTTP 400 "Unrecognized parameter".
+Snow depth outside 0–15 m is nulled.
+
+**What a daily `snow` value is.** At automatic weather stations the value
+dated D is the `snow_aws` reading at 06:00 UTC on D: checked against the
+hourly series at Sodankylä Tähtelä and Helsinki Kaisaniemi for 15 days in
+January–April 2024, every day matched the 06 UTC reading (2026-11-04). At
+manual stations it is the observer's reading, at a time the service does
+not state. Dates are UTC days.
+
+### Flags
+
+The service publishes no quality flags in this format. With
+`include_flags=True`, `flag` marks the one native code the client
+rewrites:
+
+| Flag | Meaning |
+|---|---|
+| `snow_free` | Source value `-1` on `snow` / `snow_aws`: snow-free ground, returned as `0.0` cm |
+| `no_precipitation` | Source value `-1` on `rrday`: no precipitation, returned as `0.0` mm |
+
+FMI's pages do not state the `-1` convention; it is read off the data. All
+1 792 daily depths in Finland on 2024-07-01..10 were `-1`, and in November
+the `-1` days sit between positive depths, while `0` also occurs as a
+value. Every other value has `flag = None`.
+
+### Constructor
+
+```python
+FMIClient(
+    base_url: str = "https://opendata.fmi.fi/wfs",
+    timeout: int = 120,
+    max_retries: int = 3,
+    backoff: int = 4,
+    min_interval: float = 0.5,
+    session: requests.Session | None = None,
+    allow_partial: bool = False,
+)
+```
+
+`min_interval` spaces requests: FMI allows 20 000 download requests a day
+and 600 per 5 minutes (download and view services combined).
+`allow_partial=True` lets `get_all_stations()` continue without
+elevations when FMI's station table cannot be read; by default that
+raises.
+
+### Key methods
+
+#### `get_all_stations(active_only, bbox)` → `list[dict]`
+
+Every station of the five networks that report snow depth
+(`SNOW_NETWORKS`: 121 automatic weather station, 122 manned weather
+station, 123 climate station, 124 precipitation station, 224
+FMI-administered airport weather station), open and closed, read from
+`fmi::ef::stations` with `starttime=1900-01-01` (without a time range that
+query lists only active stations); plus the weather and precipitation
+stations that only FMI's public station table lists (`station_source =
+"station_table"`). 2 458 in November 2026, 255 of them active, 194 from the
+table. A sample of ~350 days found daily snow depth at 907 of them, and at
+6 stations in neither list.
+
+#### `get_metadata(station_id)` → `dict`
+
+The station dict plus `data_variables`: the daily variables for every
+station and the sub-daily ones for automatic weather stations, with the
+station's activity period as `begin_date` / `end_date` and `n_obs = None`.
+The service has no per-series inventory.
+
+#### `get_data(station_ids, variables, bbox, begin_date, end_date, interval, include_flags)` → `list[dict]`
+
+`interval` is `"daily"` (default), `"hourly"` or `"sub_hourly"` (10-minute
+values). Without `begin_date` the request starts at the earliest
+requested station's `begin_date`; without `end_date` it ends today.
+Sub-daily records carry `datetime` (UTC).
+
+```python
+recs = client.get_data("101932", begin_date="2024-01-01", end_date="2024-04-30")
+# → {"station_id": "101932", "date": "2024-01-01", "variable": "snow",
+#    "type": "snwd", "value": 57.0, "units": "cm", "interval": "daily"}
+```
+
+#### `reporting_stations(day, variable="snow", bbox=FINLAND_BBOX)` → `dict`
+
+fmisids with a daily value on one day, from a single whole-Finland request
+(~1 MB): a `bbox` query returns only stations that have data. Sampling a
+few days a year finds every station with a daily record in a few hundred
+requests (~350 days cover the record in about 3 minutes), where
+screening all ~2,250 listed ids took over half an hour and did not
+finish. Returns `{fmisid: {name, latitude, longitude}}`, the position
+exact (the station table rounds it); `reporting_station_ids()` returns
+the ids alone.
+
+#### `screen_station_ids(station_ids)` → `(known, unknown)`
+
+Splits fmisids into those the observation service knows and those it does
+not (see the gotchas). `get_data()` calls it and skips the unknown ones
+with a warning; results are cached on the client.
+
+### Station dict schema
+
+`station_id` (fmisid as a string), `name`, `latitude`, `longitude`
+(ETRS89, EPSG:4258), `elevation_m` (from FMI's public station table,
+<https://en.ilmatieteenlaitos.fi/observation-stations>; `None` where it
+has none, which is most closed precipitation stations), `status`
+(`Active` while any activity period is open), `begin_date`, `end_date`
+(`None` while active), `wmo_id`, `region`, `network_code` (the main snow
+network: `AWS`, `AIRP`, `CLIM`, `WS` or `PRCP`), `network_ids` and
+`networks` (every network the station belongs to, Finnish names),
+`station_groups` (the station table's summary, e.g. `"precipitation"`),
+`operator`, `station_url` (`None`: FMI has no per-station page),
+`station_source` (`"wfs"` or `"station_table"`) and
+`coordinate_precision_deg` (`0.1` for table-only stations, whose
+position the table rounds; `reporting_stations()` gives the exact one).
+Table-only stations have `begin_date` / `end_date` `None` and
+`begin_year` / `end_year` instead.
+
+### Endpoints used
+
+| Purpose | Request |
+|---|---|
+| Stations | `storedquery_id=fmi::ef::stations&starttime=1900-01-01T00:00:00Z&endtime=<now>` |
+| Elevations | `GET https://en.ilmatieteenlaitos.fi/observation-stations` (the `__NUXT_DATA__` payload; `z` is metres) |
+| Daily values | `storedquery_id=fmi::observations::weather::daily::timevaluepair&fmisid=…&parameters=snow,…` |
+| Sub-daily values | `storedquery_id=fmi::observations::weather::timevaluepair&fmisid=…&timestep=60` (or `10`) |
+
+### Notes and gotchas
+
+- **Time limits.** The daily query allows at most 8 928 h (372 days) per
+  request and the instantaneous query 168 h (7 days); above that both
+  answer HTTP 400 "Too long time interval requested!". The client asks
+  for 366 days or 7 days at a time. (An earlier note on issue #37 said
+  ~30 days; it is not.)
+- **At most 99 stations per request**: a 100th `fmisid` is rejected
+  ("specified more than 99 times").
+- **The `fmisid` parameter rejects stations the bbox query serves.**
+  Hundreds of stations answer HTTP 400 "Unknown 'fmisid' value!" for any
+  request naming them, and one such id fails the whole request, yet a
+  `bbox` query returns their data (`fmisid=101088`, Äetsä Pehula, is
+  rejected; a box around it returns 364 values for 1965). The client finds
+  rejected ids by halving a failing batch on a one-day request, then asks
+  for a ±0.25° box around each station and keeps only its own series.
+  `get_data(bbox=...)` is the service's own bbox query, the cheapest way
+  to fetch many stations: all 907 stations with data, full record, took
+  9.3 minutes on 2026-11-04 (151 MB of CSV).
+- **Elevation is not in the WFS.** It comes from the station table page,
+  a Nuxt app whose payload stores each station as indices into one array.
+  If that page changes shape, `get_all_stations()` raises unless
+  `allow_partial=True`.
+- **`place=` queries** (`place=oulu`) pick the station nearest a place
+  name; the client always asks by `fmisid`.
+
+---
+
+## 21. USGSClient
+
+**Module:** `easysnowdata.stations.clients.usgs.usgs_client`
+**Source:** USGS Water Data OGC API v1, <https://api.waterdata.usgs.gov/ogcapi/v1>
+(docs at <https://api.waterdata.usgs.gov/docs/ogcapi/>)
+**Auth:** none required. An API key (<https://api.waterdata.usgs.gov/signup/>)
+raises the rate limit; set `API_USGS_PAT` (the variable `dataretrieval`
+reads) or pass `api_key=`. The key is sent as `X-Api-Key`, and only to
+`api.waterdata.usgs.gov`.
+**Licence:** public domain (US government data); the "USGS Water Data for
+the Nation" DOI record, doi:10.5066/F7P55KJN, says CC0 1.0.
+**Status:** registered in `stations.networks` and the catalog
+(`usgs-stations`, codes `USGS-<site number>`); not yet in
+`global_snow_networks`.
+
+The USGS monitoring locations with a SWE or snow-depth series: 37 in
+December 2026, 22 of them active (a series ending within 90 days). Most
+are Next Generation Water Observing System (NGWOS) meteorological
+stations in the Colorado headwaters, which report SWE, depth, snow density
+and liquid water content every 15 minutes or hourly, with air temperature,
+humidity, wind, pressure, radiation and soil moisture. The rest are
+highway and road-salt study sites in the Northeast (snow depth only), a
+few research sites (Biscuit Brook NY, Tepee and Sheep Creek WY) and
+stations with only field-measured depth. NRCS's AWDB does not carry them.
+
+```python
+from easysnowdata.stations.clients import USGSClient
+from easysnowdata.stations.clients.usgs.usgs_client import (
+    VARIABLES, DATA_FLAGS, SNOW_PARAMETERS,
+)
+client = USGSClient()
+```
+
+### Variables
+
+`VARIABLES` is keyed by USGS parameter code. The snow ones:
+
+| Code | Name | `type` | Native | Emitted |
+|---|---|---|---|---|
+| `72341` | Water content, snow | `swe` | mm | cm |
+| `72189` | Snow depth | `snwd` | m | cm |
+| `72198` | Snow depth | `snwd` | ft | cm |
+| `82300` | Snow depth | `snwd` | in | cm |
+| `72392` | Snow density | `density` | kg/m³ | % (× 0.1) |
+| `72393` | Liquid water content, snowpack | `other` | % | % |
+
+Meteorological codes (`00020` air temperature, `00052` RH, `00035` /
+`62625` wind speed, `61728` gust, `00036` direction, `00025` / `75969`
+pressure, `00045` precipitation, `72186` / `72179` / `62608` incoming
+shortwave, radiation, soil moisture and temperature, …) convert to the
+units of the shared client contract (`global_snow_networks` DESIGN.md §3):
+mph and m/s → km/h, mmHg and mbar → hPa, inches → mm. A unit that does not
+match the one the client expects raises rather than converting. Values
+outside physical bounds (SWE and depth 0–15 m, density 0–100 %, …) are
+nulled; note that the 0 floor on incoming shortwave nulls slightly
+negative night-time readings. `variables=None` is SWE and depth.
+
+### Intervals
+
+| `interval` | Collection | Notes |
+|---|---|---|
+| `"instantaneous"` | `continuous` | every reading (15-minute or hourly) |
+| `"hourly"` | `continuous` | only the readings stamped on the hour |
+| `"daily"` | `daily` | the USGS's own daily statistic (mean preferred, then max); **almost no snow series have one** |
+| `"periodic"` | `field-measurements` | field-measured depth (snow courses, site visits) |
+
+Only two depth series and no SWE series have daily values (December
+2026), so for the NGWOS stations ask for `"hourly"` and resample in your
+own code. `esd.stations.load(..., interval="hourly")` does this through the
+adapter.
+
+### Flags
+
+With `include_flags=True`, `flag` joins the approval status and the
+qualifiers, e.g. `"Provisional;LESSTHAN"`. `approval_status` is always on
+the record.
+
+| Flag | Meaning |
+|---|---|
+| `Approved` | reviewed and approved by the USGS |
+| `Provisional` | not yet reviewed; may change |
+| `LESSTHAN`, `SEASONAL`, `ESTIMATED`, `UNAVAIL`, `EQUIP` | qualifiers as the API returns them; the API does not yet document them ("Not currently available") |
+
+### Constructor
+
+```python
+USGSClient(
+    api_key: str | None = None,
+    base_url: str = "https://api.waterdata.usgs.gov/ogcapi/v1",
+    timeout: int = 120,
+    max_retries: int = 3,
+    backoff: int = 4,
+    session: requests.Session | None = None,
+)
+```
+
+Without `api_key` the key comes from the `usgs` auth provider
+(`esd.auth`), which is optional: without one, requests are anonymous.
+
+### Key methods
+
+#### `get_all_stations(active_only, bbox)` → `list[dict]`
+
+Four requests, cached on the client: the snow series by parameter code,
+the field-measurement series, then the monitoring locations and every
+series at those stations in batches of 100 ids.
+
+#### `get_series(station_id)` → `list[dict]`
+
+The series the client serves at a station, primary series first, then by
+earliest start: `sensor` (time-series id), `variable`, `type`, `interval`,
+`statistic`, `computation`, native `units`, `begin_date`, `end_date`,
+`primary`, `sublocation`, `description`.
+
+#### `get_metadata(station_id)` → `dict`
+
+The station dict plus `data_variables` and `series`. Raises for a
+location that is not a snow station.
+
+#### `get_data(station_ids, variables, bbox, begin_date, end_date, interval="daily", include_flags=False, sensors=None)` → `list[dict]`
+
+The default `"daily"` follows the shared client contract, but few snow
+series have daily values: pass `interval="hourly"` for most stations.
+
+Argument errors (unknown variable or interval, bad dates) raise before any
+request. Continuous data is fetched by time-series id in 1000-day windows
+(the API refuses spans over 1100 days) and clipped to each series' dates.
+Where a station has two sensors for one variable (Biscuit Brook has two
+SWE series) both are returned, primary first; the adapter keeps the first
+non-null. `sensors=` restricts to given series ids.
+
+```python
+recs = client.get_data("USGS-390012106455401", variables=["swe"],
+                       begin_date="2025-01-01", end_date="2025-01-02",
+                       interval="hourly")
+# → {"station_id": "USGS-390012106455401", "date": "2025-01-01",
+#    "datetime": "2025-01-01T00:00:00+00:00", "variable": "72341",
+#    "type": "swe", "value": 10.93, "units": "cm", "interval": "hourly",
+#    "sensor": "…", "approval_status": "Provisional"}
+```
+
+### Station dict schema
+
+`station_id` (`USGS-<site number>`), `name`, `latitude`, `longitude`,
+`elevation_m` (from the altitude in feet), `altitude_ft`,
+`vertical_datum`, `status`, `network` / `network_code` (`"USGS"`),
+`agency_code`, `operator`, `data_provider`, `state` (postal code, from the
+FIPS code), `state_name`, `county`, `huc`, `site_type`, `time_zone`,
+`uses_dst`, `measurement_method`, `has_swe`, `has_snwd`,
+`has_daily_swe` / `_snwd`, `has_hourly_swe` / `_snwd`, `has_periodic_snwd`,
+`is_snow_station`, `snow_variables`, `snow_sensors`, `n_series`,
+`begin_date`, `end_date`, `last_reading`, `station_url`
+(`waterdata.usgs.gov/monitoring-location/<number>/`).
+
+### Endpoints used
+
+| Purpose | Collection |
+|---|---|
+| Snow series | `time-series-metadata?parameter_code=72341,72189,72198,82300` |
+| Field-measured snow | `field-measurements-metadata` |
+| Stations | `monitoring-locations?id=USGS-…,…` |
+| All series at the stations | `time-series-metadata?monitoring_location_id=…` |
+| Values | `continuous`, `daily`, `field-measurements` (by `time_series_id`) |
+
+### Notes and gotchas
+
+- **Pages** hold at most 50 000 features; the client follows `rel=next`
+  links and refuses one that leaves `api.waterdata.usgs.gov`.
+- **Values arrive as strings** and `qualifier` as a list.
+- **Not served by the API** (checked 2026-12-10): the NOAA cooperator
+  daily snowfall sums (`81026`, Wisconsin, 1901–1978), daily sums of
+  `82300`, and instantaneous precipitation `00045` (only the
+  "Decumulated" continuous series and the daily sum exist).
+- **Legacy WaterServices** (`waterservices.usgs.gov`) shuts down on
+  2027-02-22; this client uses only the new API.
+
+---
+
+## 22. Error Handling
 
 | Client | Exception | Scenarios |
 |---|---|---|
@@ -2765,6 +3194,8 @@ All `GET https://www.ceazamet.cl/ws/pop_ws.php?fn=…&p_cod=ceazamet`:
 | SouthernAndesClient | `SouthernAndesError` | Zenodo lookup/download failure, unexpected file layout, unknown station, network, variable or interval |
 | SNIHClient | `SNIHError` | HTTP 4xx/5xx (incl. ASP.NET 500 for a malformed body), non-JSON answer, `RespuestaOK` false, unknown variable or interval, variable not offered at that interval, non-numeric station id, station not a snow station (`get_metadata`) |
 | CEAZAClient | `CEAZAError` | HTTP 4xx/5xx, network timeout, service error text in an HTTP 200 reply, unknown station/sensor/variable, unsupported interval |
+| FMIClient | `FMIError` | HTTP 4xx/5xx (incl. the 400s for too long an interval or too many stations), unreadable XML, unreadable station table (unless `allow_partial`), unknown variable or interval, variable not served at that interval, non-numeric station id, station not in a snow-depth network (`get_metadata`) |
+| USGSClient | `USGSError` | HTTP 4xx/5xx, network timeout, a reply without features, a next link that leaves the API host, unit mismatch, unknown variable or interval, begin date after end date, station not a USGS snow station, sensor not at station |
 
 All exceptions are subclasses of `Exception` with descriptive messages.
 
@@ -2776,7 +3207,7 @@ from easysnowdata.stations.clients.nve import NVEClient, NVEError
 from easysnowdata.stations.clients.yukon import YukonClient, YukonError
 from easysnowdata.stations.clients.ghcnd import GHCNDClient, GHCNDError
 # ... and likewise CanSWEError, NorSWEError, HydroQuebecError, AlbertaError,
-# DWDError, SYKEError, SLFError, RIHMIError, SouthernAndesError, SNIHError and CEAZAError, all also re-exported from
+# DWDError, SYKEError, SLFError, RIHMIError, SouthernAndesError, SNIHError, CEAZAError, FMIError and USGSError, all also re-exported from
 # easysnowdata.stations.clients.
 
 try:
@@ -2790,7 +3221,7 @@ with linear backoff up to `max_retries` attempts.
 
 ---
 
-## 21. Adding a New Client
+## 23. Adding a New Client
 
 The full normative contract and checklist live in
 [DESIGN.md](https://github.com/egagli/global_snow_networks/blob/main/DESIGN.md) §3 and the
