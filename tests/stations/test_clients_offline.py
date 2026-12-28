@@ -208,7 +208,7 @@ def test_databc_manual_survey_file_load_failure_raises(monkeypatch, url):
         client._get_mss_survey_data()
 
 
-_WSS = "Yukon Government Department of Environment, Water Science and Stewardship"
+_WSS ="Yukon Government Department of Environment, Water Science and Stewardship"
 _ECCC = "Environment and Climate Change Canada"
 
 
