@@ -45,25 +45,25 @@ and both Earth Engine catalogs, under "Worth adding" when they are about the
 cryosphere.
 
 <!-- DATA_STATUS_START -->
-_Last updated: 2026-12-21 08:11 UTC_  
+_Last updated: 2026-12-28 08:11 UTC_  
 _⚠️ = skipped (credentials not available in this run). Latency and virtualization probes are on the [status page](https://egagli.github.io/easysnowdata/status.html)._
 
 ### Stations (`esd.stations`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
-| AWDB stations (NRCS REST API) | ✅ | ✅ | <abbr title="ReadTimeout: HTTPSConnectionPool(host=&#x27;wcc.sc.egov.usda.gov&#x27;, port=443): Read ti">❌</abbr> | ✅ |
+| AWDB stations (NRCS REST API) | ✅ | ✅ | ✅ | <abbr title="ReadTimeout: HTTPSConnectionPool(host=&#x27;wcc.sc.egov.usda.gov&#x27;, port=443): Read ti">❌</abbr> |
 | CDEC stations (JSON data servlet) | ✅ | ✅ | ✅ | ✅ |
 | BC snow stations (DataBC WFS) | ✅ | ✅ | ✅ | ✅ |
 | NVE stations (HydAPI) | ✅ | ✅ | ✅ | ✅ |
 | Yukon stations (AquaCache API) | ✅ | ✅ | ✅ | ✅ |
-| Alberta River Basins site | <abbr title="ConnectionError: (&#x27;Connection aborted.&#x27;, ConnectionResetError(104, &#x27;Connection r">❌</abbr> | ✅ | ✅ | ✅ |
+| Alberta River Basins site | ✅ | <abbr title="ConnectionError: (&#x27;Connection aborted.&#x27;, ConnectionResetError(104, &#x27;Connection r">❌</abbr> | ✅ | ✅ |
 | Hydro-Québec open data (Opendatasoft) | ✅ | ✅ | ✅ | ✅ |
 | SLF measurement data | ✅ | ✅ | ✅ | ✅ |
-| SNIH portal | <abbr title="SSLError: HTTPSConnectionPool(host=&#x27;snih.hidricosargentina.gob.ar&#x27;, port=443): M">❌</abbr> | ✅ | ✅ | ✅ |
+| SNIH portal | ✅ | <abbr title="SSLError: HTTPSConnectionPool(host=&#x27;snih.hidricosargentina.gob.ar&#x27;, port=443): M">❌</abbr> | ✅ | ✅ |
 | CEAZA-Met web service | ✅ | ✅ | ✅ | ✅ |
 | FMI open-data WFS | ✅ | ✅ | ✅ | ✅ |
-| USGS Water Data API (time-series metadata) | ✅ | ✅ | — | — |
+| USGS Water Data API (time-series metadata) | ✅ | ✅ | ✅ | — |
 | Snow station Zarr archive (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
 | Snow station inventory (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
 | Snow station archive tarball (global_snow_networks) | ✅ | ✅ | ✅ | ✅ |
@@ -71,13 +71,13 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Snow (`esd.snow`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
 | MODIS snow cover MOD10A1F (NASA NSIDC) | ✅ | ✅ | ✅ | ✅ |
 | MODIS snow cover MOD10A1 (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
 | Mountain snow mask (Zenodo) | ✅ | ✅ | ✅ | ✅ |
 | SNODAS (NSIDC G02158) | ✅ | ✅ | ✅ | ✅ |
-| SNODAS (GEE/Climate Engine) | ✅ | ✅ | ✅ | ✅ |
+| SNODAS (GEE/Climate Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | Sturm & Liston snow classification (NSIDC-0768) | ✅ | ✅ | ✅ | ✅ |
 | Sturm & Liston snow classification (Azure) | ✅ | ✅ | ✅ | ✅ |
 | UCLA Snow Reanalysis (NASA NSIDC) | ✅ | ✅ | ✅ | ✅ |
@@ -86,18 +86,18 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### SAR (`esd.sar`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
 | Sentinel-1 RTC (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
 | Sentinel-1 RTC OPERA (CMR-STAC ASF) | ✅ | ✅ | ✅ | ✅ |
-| Sentinel-1 RTC OPERA (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| Sentinel-1 RTC OPERA (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | Sentinel-1 static layers (CMR-STAC ASF) | ✅ | ✅ | ✅ | ✅ |
 | Copernicus DEM for the incidence angle (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
-| Sentinel-1 GRD angle band (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| Sentinel-1 GRD angle band (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 
 ### Optical imagery (`esd.optical`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
 | HLS L30 (CMR-STAC LPCLOUD) | ✅ | ✅ | ✅ | ✅ |
 | HLS S30 (CMR-STAC LPCLOUD) | ✅ | ✅ | ✅ | ✅ |
@@ -111,52 +111,52 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 
 ### Terrain (`esd.terrain`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
-| CHILI (GEE/CSP ERGo) | ✅ | ✅ | ✅ | ✅ |
+| CHILI (GEE/CSP ERGo) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | Copernicus DEM (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
 | Copernicus DEM (Earth Search) | ✅ | ✅ | ✅ | ✅ |
-| Copernicus DEM (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| Copernicus DEM (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | Copernicus DEM (OpenTopography) | ✅ | ✅ | ✅ | ✅ |
 | NASADEM (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
-| NASADEM (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| NASADEM (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | NASADEM (OpenTopography) | ✅ | ✅ | ✅ | ✅ |
 | SRTM GL1 (OpenTopography) | ✅ | ✅ | ✅ | ✅ |
-| SRTM GL1 (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| SRTM GL1 (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | 3DEP seamless (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
-| 3DEP 10 m (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| 3DEP 10 m (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | ALOS World 3D (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
-| ALOS World 3D (Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| ALOS World 3D (Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | ALOS World 3D (OpenTopography) | ✅ | ✅ | ✅ | ✅ |
 | GEDTM30 (OpenTopography) | ✅ | ✅ | ✅ | ✅ |
 | Natural Earth hillshade (S3) | ✅ | ✅ | ✅ | ✅ |
 
 ### Land cover (`esd.land`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
-| Forest cover fraction (Zenodo) | ✅ | ✅ | ✅ | ✅ |
-| Forest cover fraction (GEE/CGLS-LC100) | ✅ | ✅ | ✅ | ✅ |
+| Forest cover fraction (Zenodo) | <abbr title="ReadTimeout: HTTPSConnectionPool(host=&#x27;zenodo.org&#x27;, port=443): Read timed out. (">❌</abbr> | ✅ | ✅ | ✅ |
+| Forest cover fraction (GEE/CGLS-LC100) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | ESA WorldCover (Planetary Computer) | ✅ | ✅ | ✅ | ✅ |
 | ESA WorldCover (AWS bucket) | ✅ | ✅ | ✅ | ✅ |
-| Annual NLCD (GEE community asset) | ✅ | ✅ | ✅ | ✅ |
-| NLCD (GEE/USGS) | ✅ | ✅ | ✅ | ✅ |
+| Annual NLCD (GEE community asset) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
+| NLCD (GEE/USGS) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 
 ### Hydrography (`esd.hydro`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
 | HUC geometries (USGS WBD REST) | ✅ | ✅ | ✅ | ✅ |
-| HUC geometries (GEE/USGS WBD) | ✅ | ✅ | ✅ | ✅ |
+| HUC geometries (GEE/USGS WBD) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | HydroATLAS basins (figshare) | ✅ | ✅ | ✅ | ✅ |
 | HydroBASINS (HydroSHEDS regional zip) | ✅ | ✅ | ✅ | ✅ |
-| HydroBASINS (GEE/HydroATLAS) | ✅ | ✅ | ✅ | ✅ |
+| HydroBASINS (GEE/HydroATLAS) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | GRDC major river basins (World Bank) | ✅ | ✅ | ✅ | ✅ |
 | GRDC WMO basins | ✅ | ✅ | ✅ | ✅ |
 
 ### Boundaries (`esd.boundaries`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
 | Natural Earth countries (naciscdn) | ✅ | ✅ | ✅ | ✅ |
 | geoBoundaries countries (ADM0, gbOpen) | ✅ | ✅ | ✅ | ✅ |
@@ -168,15 +168,15 @@ _⚠️ = skipped (credentials not available in this run). Latency and virtualiz
 | RGI 7.0 glacier outlines (NSIDC) | ✅ | ✅ | ✅ | ✅ |
 | RGI 6.0 glacier outlines (NSIDC) | ✅ | ✅ | ✅ | ✅ |
 | RGI 6.0 glacier outlines (OGGM mirror) | ✅ | ✅ | ✅ | ✅ |
-| GMBA mountains (EarthEnv) | <abbr title="RuntimeError: Unreachable: HTTP 403">❌</abbr> | <abbr title="RuntimeError: Unreachable: HTTP 403">❌</abbr> | ✅ | ✅ |
+| GMBA mountains (EarthEnv) | <abbr title="RuntimeError: Unreachable: HTTP 403">❌</abbr> | <abbr title="RuntimeError: Unreachable: HTTP 403">❌</abbr> | <abbr title="RuntimeError: Unreachable: HTTP 403">❌</abbr> | ✅ |
 | Natural Earth vector layers (naciscdn) | ✅ | ✅ | ✅ | ✅ |
 
 ### Climate (`esd.climate`)
 
-| Data Source | Latest (Dec 21) | Dec 14 | Dec 7 | Nov 30 |
+| Data Source | Latest (Dec 28) | Dec 21 | Dec 14 | Dec 7 |
 | :---------- | :------: | :------: | :------: | :------: |
 | ARCO-ERA5 (GCS anonymous) | ✅ | ✅ | ✅ | ✅ |
-| ERA5 (Google Earth Engine) | ✅ | ✅ | ✅ | ✅ |
+| ERA5 (Google Earth Engine) | <abbr title="EEException: Project buoyant-aileron-352100 noncommercial Earth Engine access ha">❌</abbr> | ✅ | ✅ | ✅ |
 | Climate indices (CPC RONI) | ✅ | ✅ | ✅ | ✅ |
 | Climate indices (NCEI PDO) | ✅ | ✅ | ✅ | ✅ |
 | Climate indices (PSL MEI.v2) | ✅ | ✅ | ✅ | ✅ |
