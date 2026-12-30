@@ -1,8 +1,14 @@
 {
   "lines": [
     "Welcome to Pangeo Discourse",
-    "HTTP API for Statistics from Zarr stores?",
+    "Georeferencing a scanned housing layout map for a small web viewer?",
+    "Beacon - Open Source Data Lake Query Engine for NetCDF, Zarr, Parquet + others",
+    "How to see all the public repos in arraylake programmatically?",
+    "Has anyone scored filtered model currents against drifter tracks?",
+    "Teaching assistant professor in atmospheric sciences with focus on data science/machine learning at UIUC",
     "Interest in setting up a mentorship partnership?",
+    "WebGIS Cloud-Native with GeoLibre",
+    "HTTP API for Statistics from Zarr stores?",
     "ScarCodec v7.2.3: Zero-dep C11 scientific codec for NetCDF-3/Zarr with 100% exact coastline NaN masks & O(1) time-series voxel extraction",
     "Fall showcase close-out: Lightning talks! (December 16, 2026 at 4 PM ET / 21:00 UTC)",
     "H5Jive – An open-source desktop viewer for HDF5 and NetCDF scientific data",
@@ -23,12 +29,6 @@
     "AI Research Lead at Gaia Research (Haizea Analytics), Canberra, Australia",
     "Three worked notebooks on public NOAA and Sentinel-2 data: GOES-16 LST, National Water Model forecasts, Sentinel-2 resampling",
     "EO Excellence Award 2027 – Research Grants for Early-Career Earth Observation Scientists",
-    "Research Software Engineer at [C]Worthy",
-    "Decode GeoTIFF to GPU memory",
-    "WxData 3.0 Released - WxData Clients Now Have a Command-Line Interface Tool Bringing WxData into the Shell For Advanced ETL Weather Data Pipelines",
-    "Earthaccess hackathon @ AGU 2026",
-    "EOPF Explorer Webinar #3 – cloud-native Sentinel and Zarr workflows",
-    "Postdoc and Graduate Research Assistant | Discrete Global Grid Systems (University of Florida)",
-    "Pyinterp 2026.11.0: fast interpolation and conservative regridding from xarray"
+    "Research Software Engineer at [C]Worthy"
   ]
 }

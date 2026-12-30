@@ -1,6 +1,8 @@
 {
   "alberta": {
-    "count": "unreachable: AlbertaError"
+    "active": 180,
+    "count": 291,
+    "daily": 135
   },
   "awdb": {
     "active": 4393,
@@ -23,7 +25,7 @@
     "daily": 183
   },
   "fmi": {
-    "active": 254,
+    "active": 253,
     "count": 2456,
     "daily": 2456
   },
@@ -43,7 +45,9 @@
     "daily": 314
   },
   "snih": {
-    "count": "unreachable: SNIHError"
+    "active": 29,
+    "count": 51,
+    "daily": 35
   },
   "usgs": {
     "active": 24,
@@ -51,8 +55,8 @@
     "daily": 32
   },
   "yukon": {
-    "active": 68,
-    "count": 100,
-    "daily": 8
+    "active": 77,
+    "count": 109,
+    "daily": 17
   }
 }

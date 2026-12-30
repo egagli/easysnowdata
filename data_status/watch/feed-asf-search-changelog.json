@@ -17,6 +17,11 @@
     "### Removed:",
     "-",
     "-->",
+    "## [v14.1.3](https://github.com/asfadmin/Discovery-asf_search/compare/v14.1.2...v14.1.3)",
+    "### Fixed",
+    "- Fixed `sizeMB` outputs for jsonlite for `ALOS-2`",
+    "- Add s3 uris to ALOS-2 properties dict",
+    "---",
     "## [v14.1.2](https://github.com/asfadmin/Discovery-asf_search/compare/v14.1.1...v14.1.2)",
     "### Fixed",
     "- Fixed `ValueError` when searching with a `range` object, e.g. `asf.search(frame=range(500, 512))`",
@@ -594,11 +599,6 @@
     "- `ASFSession` methods `auth_with_creds()`, `auth_with_token()`, and `rebuild_auth()` use new class variables instead of constants",
     "------",
     "## [v6.7.3](https://github.com/asfadmin/Discovery-asf_search/compare/v6.7.2...v6.7.3)",
-    "### Added",
-    "- Adds OPERA-S1 constants `RTC`, `RTC_STATIC` (RTC-STATIC), `CSLC`, `CSLC_STATIC` (CSLC-STATIC) to `PRODUCT_TYPE.py`",
-    "### Fixed",
-    "- Harmonizes `search()`, `geo_search()`, and `search_count()` parameters",
-    "- Updates python version requirement in `setup.py` to 3.8+",
-    "### Changed"
+    "### Added"
   ]
 }

@@ -1,6 +1,6 @@
 {
   "asf-search": {
-    "latest_version": "14.1.2",
+    "latest_version": "14.1.3",
     "url": "https://github.com/asfadmin/Discovery-asf_search/blob/master/CHANGELOG.md"
   },
   "dask": {
@@ -20,7 +20,7 @@
     "url": "https://pypi.org/project/geopandas/"
   },
   "icechunk": {
-    "latest_version": "2.5.0",
+    "latest_version": "2.6.0",
     "url": "https://github.com/earth-mover/icechunk/releases"
   },
   "odc-geo": {
@@ -52,7 +52,7 @@
     "url": "https://rasterio.readthedocs.io/en/stable/"
   },
   "rioxarray": {
-    "latest_version": "0.25.2",
+    "latest_version": "0.25.3",
     "url": "https://pypi.org/project/rioxarray/"
   },
   "sphinx-gallery": {
@@ -60,7 +60,7 @@
     "url": "https://pypi.org/project/sphinx-gallery/"
   },
   "virtualizarr": {
-    "latest_version": "2.8.0",
+    "latest_version": "2.9.0",
     "url": "https://virtualizarr.readthedocs.io/en/latest/releases.html"
   },
   "xarray": {
@@ -72,7 +72,7 @@
     "url": "https://pypi.org/project/xee/"
   },
   "zarr": {
-    "latest_version": "3.4.2",
+    "latest_version": "3.5.0",
     "url": "https://zarr.readthedocs.io/en/stable/release-notes.html"
   }
 }
